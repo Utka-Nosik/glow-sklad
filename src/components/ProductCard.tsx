@@ -9,11 +9,25 @@ import { useCart } from "./CartProvider";
 
 const tagLabels = { hit: "Хит", new: "Новинка", sale: "Скидка" } as const;
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({
+  product,
+  onRemoveFavorite,
+}: {
+  product: Product;
+  onRemoveFavorite?: (product: Product) => void;
+}) {
   const { getQty, add, setQty, isFavorite, toggleFavorite, ready } = useCart();
   const [shade, setShade] = useState<string | undefined>(product.shades?.[0]);
   const qty = ready ? getQty(product.id, shade) : 0;
   const fav = ready && isFavorite(product.id);
+
+  const handleHeartClick = () => {
+    if (fav && onRemoveFavorite) {
+      onRemoveFavorite(product);
+    } else {
+      toggleFavorite(product.id);
+    }
+  };
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-powder/50 transition hover:shadow-[0_8px_24px_rgba(58,42,42,0.08)]">
@@ -37,7 +51,7 @@ export function ProductCard({ product }: { product: Product }) {
         )}
         <button
           type="button"
-          onClick={() => toggleFavorite(product.id)}
+          onClick={handleHeartClick}
           aria-label={fav ? "Убрать из избранного" : "Добавить в избранное"}
           className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 shadow-sm backdrop-blur transition active:scale-90 sm:right-2.5 sm:top-2.5 sm:h-9 sm:w-9 ${
             fav ? "text-berry" : "text-ink/70 hover:text-berry"
