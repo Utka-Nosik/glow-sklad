@@ -58,8 +58,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         setFavorites(rawFav ? JSON.parse(rawFav) : []);
       } catch {}
     };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- загрузка из localStorage после гидрации
     syncFromStorage();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- гидрация корзины из localStorage
     setReady(true);
 
     const onStorage = (e: StorageEvent) => {
