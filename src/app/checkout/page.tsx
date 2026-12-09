@@ -13,10 +13,28 @@ type FieldErrors = {
   general?: string;
 };
 
+/** Принимает сырой ввод/вставку и возвращает до 10 цифр номера после +7 */
+function normalizeKzDigits(raw: string): string {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.length >= 11 && (digits.startsWith("7") || digits.startsWith("8"))) {
+    digits = digits.slice(1);
+  }
+  return digits.slice(0, 10);
+}
+
+/** Формат: 705-980-33-63 (3-3-2-2) */
+function formatKzLocal(digits: string): string {
+  const p1 = digits.slice(0, 3);
+  const p2 = digits.slice(3, 6);
+  const p3 = digits.slice(6, 8);
+  const p4 = digits.slice(8, 10);
+  return [p1, p2, p3, p4].filter(Boolean).join("-");
+}
+
 export default function CheckoutPage() {
   const { lines, ready, total, isWholesale, clear } = useCart();
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("+7 ");
+  const [phoneDigits, setPhoneDigits] = useState("");
   const [delivery, setDelivery] = useState<DeliveryMethod>("almaty");
   const [address, setAddress] = useState("");
   const [payment, setPayment] = useState<PaymentMethod>("kaspi-transfer");
@@ -72,12 +90,8 @@ export default function CheckoutPage() {
       next.name = "Укажите ваше имя";
     }
 
-    const digits = phone.replace(/\D/g, "");
-    const hasLetters = /[a-zA-Zа-яА-ЯёЁ]/.test(phone);
-    if (hasLetters) {
-      next.phone = "Номер должен содержать только цифры, например +7 705 123 45 67";
-    } else if (digits.length < 11 || digits.length > 12) {
-      next.phone = "Укажите полный номер телефона (11 цифр), например +7 705 123 45 67";
+    if (phoneDigits.length < 10) {
+      next.phone = "Введите полностью 10 цифр номера после +7";
     }
 
     if (delivery !== "pickup" && address.trim().length < 5) {
@@ -96,7 +110,7 @@ export default function CheckoutPage() {
     setSending(true);
     try {
       const { redirectUrl } = await submitOrder({
-        customer: { name: name.trim(), phone: phone.trim() },
+        customer: { name: name.trim(), phone: `+7 ${formatKzLocal(phoneDigits)}` },
         delivery,
         address: delivery === "pickup" ? undefined : address.trim(),
         payment,
@@ -159,21 +173,30 @@ export default function CheckoutPage() {
                 <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-phone">
                   Телефон / WhatsApp
                 </label>
-                <input
-                  id="checkout-phone"
-                  ref={phoneRef}
-                  className={`input ${errors.phone ? "input-error" : ""}`}
-                  placeholder="+7 705 123 45 67"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  aria-invalid={Boolean(errors.phone)}
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    clearFieldError("phone");
-                  }}
-                />
+                <div
+                  className={`flex items-center overflow-hidden rounded-[14px] border bg-white transition focus-within:border-berry ${
+                    errors.phone ? "border-[#c81e45] bg-[#fff5f7]" : "border-powder"
+                  }`}
+                >
+                  <span className="select-none border-r border-powder/70 bg-cream/70 px-3.5 py-3 text-base font-semibold text-ink">
+                    +7
+                  </span>
+                  <input
+                    id="checkout-phone"
+                    ref={phoneRef}
+                    className="w-full bg-transparent px-3 py-3 text-base outline-none"
+                    placeholder="705-123-45-67"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    aria-invalid={Boolean(errors.phone)}
+                    value={formatKzLocal(phoneDigits)}
+                    onChange={(e) => {
+                      setPhoneDigits(normalizeKzDigits(e.target.value));
+                      clearFieldError("phone");
+                    }}
+                  />
+                </div>
                 {errors.phone && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.phone}</p>}
               </div>
             </div>
