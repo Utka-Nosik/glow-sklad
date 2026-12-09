@@ -32,7 +32,7 @@ function formatKzLocal(digits: string): string {
 }
 
 export default function CheckoutPage() {
-  const { lines, ready, total, isWholesale, clear } = useCart();
+  const { lines, ready, total, isWholesale, clear, closeDrawer } = useCart();
   const [name, setName] = useState("");
   const [phoneDigits, setPhoneDigits] = useState("");
   const [delivery, setDelivery] = useState<DeliveryMethod>("almaty");
@@ -49,7 +49,8 @@ export default function CheckoutPage() {
 
   if (!ready) return <div className="mx-auto max-w-7xl px-4 py-24 text-center text-muted">Загрузка…</div>;
 
-  if (sent) {
+  // Показываем экран «Спасибо» только пока корзина пуста — если пользователь вернулся и добавил новые товары, открывается форма нового заказа
+  if (sent && !lines.length) {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <div className="text-6xl">💛</div>
@@ -126,9 +127,11 @@ export default function CheckoutPage() {
           palomaId: l.product.palomaId,
         })),
       });
-      window.open(redirectUrl, "_blank");
+      // Очищаем корзину и localStorage ДО перехода в WhatsApp, чтобы браузер гарантированно сохранил пустую корзину
       clear();
+      closeDrawer();
       setSent(redirectUrl);
+      window.open(redirectUrl, "_blank");
     } catch {
       setErrors({ general: "Не удалось отправить заказ. Попробуйте ещё раз." });
     } finally {

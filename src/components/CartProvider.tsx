@@ -37,6 +37,12 @@ const FAV_KEY = "glow-sklad-favorites";
 
 const sameLine = (a: CartItem, id: string, shade?: string) => a.productId === id && (a.shade ?? "") === (shade ?? "");
 
+function saveStorage(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -44,46 +50,66 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- загрузка из localStorage после гидрации
-      if (raw) setItems(JSON.parse(raw));
-      const rawFav = localStorage.getItem(FAV_KEY);
-      if (rawFav) setFavorites(JSON.parse(rawFav));
-    } catch {}
+    const syncFromStorage = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        setItems(raw ? JSON.parse(raw) : []);
+        const rawFav = localStorage.getItem(FAV_KEY);
+        setFavorites(rawFav ? JSON.parse(rawFav) : []);
+      } catch {}
+    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- загрузка из localStorage после гидрации
+    syncFromStorage();
     setReady(true);
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY || e.key === FAV_KEY || e.key === null) syncFromStorage();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
-
-  useEffect(() => {
-    if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items, ready]);
-
-  useEffect(() => {
-    if (ready) localStorage.setItem(FAV_KEY, JSON.stringify(favorites));
-  }, [favorites, ready]);
 
   const add = useCallback((productId: string, qty = 1, shade?: string) => {
     setItems((prev) => {
       const existing = prev.find((i) => sameLine(i, productId, shade));
-      if (existing) return prev.map((i) => (i === existing ? { ...i, qty: i.qty + qty } : i));
-      return [...prev, { productId, qty, shade }];
+      const next = existing
+        ? prev.map((i) => (i === existing ? { ...i, qty: i.qty + qty } : i))
+        : [...prev, { productId, qty, shade }];
+      saveStorage(STORAGE_KEY, next);
+      return next;
     });
   }, []);
 
   const setQty = useCallback((productId: string, qty: number, shade?: string) => {
-    setItems((prev) =>
-      qty <= 0 ? prev.filter((i) => !sameLine(i, productId, shade)) : prev.map((i) => (sameLine(i, productId, shade) ? { ...i, qty } : i)),
-    );
+    setItems((prev) => {
+      const next =
+        qty <= 0
+          ? prev.filter((i) => !sameLine(i, productId, shade))
+          : prev.map((i) => (sameLine(i, productId, shade) ? { ...i, qty } : i));
+      saveStorage(STORAGE_KEY, next);
+      return next;
+    });
   }, []);
 
   const remove = useCallback((productId: string, shade?: string) => {
-    setItems((prev) => prev.filter((i) => !sameLine(i, productId, shade)));
+    setItems((prev) => {
+      const next = prev.filter((i) => !sameLine(i, productId, shade));
+      saveStorage(STORAGE_KEY, next);
+      return next;
+    });
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
+  const clear = useCallback(() => {
+    saveStorage(STORAGE_KEY, []);
+    setItems([]);
+  }, []);
 
   const toggleFavorite = useCallback((productId: string) => {
-    setFavorites((prev) => (prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]));
+    setFavorites((prev) => {
+      const next = prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId];
+      saveStorage(FAV_KEY, next);
+      return next;
+    });
   }, []);
 
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
