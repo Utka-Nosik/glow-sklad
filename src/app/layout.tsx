@@ -4,7 +4,7 @@ import "./globals.css";
 import { CartProvider } from "@/components/CartProvider";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { CartDrawer } from "@/components/CartDrawer";
+import { CartDrawer, DesktopFloatingCart } from "@/components/CartDrawer";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 
 const montserrat = Montserrat({
@@ -40,7 +40,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>
           <Header />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1">
+            {children}
+            <DesktopFloatingCart />
+          </main>
           <Footer />
           <MobileBottomNav />
           <CartDrawer />

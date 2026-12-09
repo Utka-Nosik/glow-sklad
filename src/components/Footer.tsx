@@ -5,7 +5,7 @@ import { InstagramIcon, TelegramIcon, WhatsAppIcon } from "./Icons";
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-powder/60 bg-white pb-24 text-sm text-muted md:pb-0">
+    <footer className="mt-10 border-t border-powder/60 bg-white pb-28 text-sm text-muted md:pb-0">
       <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-4 py-8 md:flex-row md:items-center">
         <div className="flex items-center gap-3">
           <Image src="/images/logo.jpg" alt="GLOW SKLAD" width={34} height={34} className="h-8 w-8 rounded-full object-cover ring-1 ring-powder" />

@@ -7,6 +7,35 @@ import { useCart } from "./CartProvider";
 import { ProductVisual } from "./ProductVisual";
 import { formatPrice, site } from "@/lib/config";
 
+export function DesktopFloatingCart() {
+  const { count, total, drawerOpen, openDrawer, ready } = useCart();
+  const pathname = usePathname();
+  const hideFloatingBar = pathname === "/cart" || pathname === "/checkout" || pathname.startsWith("/product/");
+
+  if (!ready || count <= 0 || drawerOpen || hideFloatingBar) return null;
+
+  return (
+    <div className="pointer-events-none sticky bottom-5 z-30 mx-auto hidden max-w-7xl justify-end px-4 pb-5 md:flex">
+      <button
+        type="button"
+        onClick={openDrawer}
+        className="pointer-events-auto flex min-h-12 w-64 items-center justify-between gap-3 rounded-2xl bg-berry px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(176,48,92,0.35)] transition hover:bg-berry-dark"
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-bold">
+            {count}
+          </span>
+          <span>Корзина</span>
+        </span>
+        <span className="flex items-center gap-1.5 text-base font-bold">
+          {formatPrice(total)}
+          <span aria-hidden>→</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 export function CartDrawer() {
   const {
     lines,
@@ -19,11 +48,8 @@ export function CartDrawer() {
     setQty,
     remove,
     drawerOpen,
-    openDrawer,
     closeDrawer,
-    ready,
   } = useCart();
-  const pathname = usePathname();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -42,32 +68,9 @@ export function CartDrawer() {
   }, [drawerOpen, closeDrawer]);
 
   const progress = Math.min(100, (wholesaleTotal / site.wholesaleMin) * 100);
-  const hideFloatingBar = pathname === "/cart" || pathname === "/checkout" || pathname.startsWith("/product/");
 
   return (
     <>
-      {/* Плавающая кнопка корзины на ПК (на мобилке корзина в нижней iOS-панели) */}
-      {ready && count > 0 && !drawerOpen && !hideFloatingBar && (
-        <div className="fixed bottom-6 right-6 z-40 hidden w-64 md:block">
-          <button
-            type="button"
-            onClick={openDrawer}
-            className="flex min-h-13 w-full items-center justify-between gap-3 rounded-2xl bg-berry px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(176,48,92,0.35)] transition hover:bg-berry-dark"
-          >
-            <span className="flex items-center gap-2.5">
-              <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-bold">
-                {count}
-              </span>
-              <span>Корзина</span>
-            </span>
-            <span className="flex items-center gap-1.5 text-base font-bold">
-              {formatPrice(total)}
-              <span aria-hidden>→</span>
-            </span>
-          </button>
-        </div>
-      )}
-
       {/* Плавная анимация открытия/закрытия: шторка снизу на мобилке, выезд справа на ПК */}
       <div
         aria-hidden={!drawerOpen}
