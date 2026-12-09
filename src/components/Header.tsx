@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCart } from "./CartProvider";
+import { CartIcon, WhatsAppIcon } from "./Icons";
 import { formatPrice, whatsappLink } from "@/lib/config";
 
 const infoLinks = [
@@ -28,7 +29,6 @@ export function Header() {
           </span>
         </Link>
 
-        {/* На ПК: верхние вкладки */}
         <nav className="hidden items-center gap-6 text-sm text-muted md:flex">
           <Link href="/" className={`transition hover:text-berry ${pathname === "/" || pathname === "/catalog" ? "font-semibold text-ink" : ""}`}>
             Товары
@@ -44,21 +44,22 @@ export function Header() {
           ))}
         </nav>
 
-        {/* На мобилке всё управление внизу под пальцем — сверху только аккуратная кнопка WhatsApp */}
+        {/* На мобилке сверху только иконка WhatsApp — остальное в нижней iOS-панели */}
         <a
           href={whatsappLink("Здравствуйте! Пишу с сайта GLOW SKLAD")}
           target="_blank"
           rel="noreferrer"
-          className="rounded-full bg-[#25D366]/12 px-3 py-1.5 text-xs font-semibold text-[#188c43] md:hidden"
+          aria-label="Написать в WhatsApp"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25D366]/14 text-[#188c43] transition active:scale-95 md:hidden"
         >
-          WhatsApp
+          <WhatsAppIcon size={19} />
         </a>
 
-        {/* На ПК: избранное + корзина */}
+        {/* На ПК: избранное + корзина с понятной иконкой тележки */}
         <div className="hidden items-center gap-2 md:flex">
           <Link
             href="/favorites"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink ring-1 ring-powder transition hover:bg-cream hover:text-berry"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full border border-powder text-ink transition hover:border-berry hover:bg-cream hover:text-berry"
             aria-label="Избранное"
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill={pathname === "/favorites" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">
@@ -74,13 +75,10 @@ export function Header() {
           <button
             type="button"
             onClick={openDrawer}
-            className="flex items-center gap-2 rounded-full bg-cream px-3.5 py-2 text-sm font-semibold text-ink ring-1 ring-powder transition hover:bg-powder/40"
+            className="flex items-center gap-2 rounded-full border border-powder bg-cream px-3.5 py-2 text-sm font-semibold text-ink transition hover:border-berry hover:bg-powder/35"
             aria-label="Открыть корзину"
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-              <path d="M6 7h12l-1 13H7L6 7Z" strokeLinejoin="round" />
-              <path d="M9 7a3 3 0 0 1 6 0" />
-            </svg>
+            <CartIcon size={20} />
             {ready && count > 0 ? (
               <>
                 <span>{formatPrice(total)}</span>

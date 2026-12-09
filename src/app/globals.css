@@ -16,6 +16,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Резервируем место под скроллбар всегда — навбар больше не прыгает влево-вправо */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -29,67 +31,77 @@ a {
   touch-action: manipulation;
 }
 
-.price-badge {
-  background: linear-gradient(135deg, #c4416d, #8a1f45);
-  color: #fff;
-  border-radius: 999px;
-  padding: 0.3rem 0.9rem;
-  font-weight: 700;
-  box-shadow: 0 4px 14px rgb(176 48 92 / 0.25);
-}
+@layer components {
+  .price-badge {
+    background: linear-gradient(135deg, #c4416d, #8a1f45);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.3rem 0.9rem;
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgb(176 48 92 / 0.25);
+  }
 
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: rgb(255 255 255 / 0.85);
-  border-radius: 999px;
-  padding: 0.35rem 0.85rem;
-  font-size: 0.85rem;
-}
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgb(255 255 255 / 0.85);
+    border-radius: 999px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.85rem;
+  }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 999px;
-  padding: 0.8rem 1.6rem;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  cursor: pointer;
-}
-.btn-primary {
-  background: var(--color-berry);
-  color: #fff;
-}
-.btn-primary:hover {
-  background: var(--color-berry-dark);
-}
-.btn-outline {
-  border: 1.5px solid var(--color-ink);
-  color: var(--color-ink);
-}
-.btn-outline:hover {
-  background: var(--color-ink);
-  color: #fff;
-}
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.8rem 1.6rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
 
-.input {
-  width: 100%;
-  border: 1px solid var(--color-powder);
-  background: #fff;
-  border-radius: 14px;
-  padding: 0.75rem 1rem;
-  font-size: 1rem;
-  outline: none;
-}
-.input:focus {
-  border-color: var(--color-berry);
+  .btn-primary {
+    background: var(--color-berry);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--color-berry-dark);
+  }
+
+  .btn-outline {
+    border: 1.5px solid var(--color-ink);
+    color: var(--color-ink);
+  }
+  .btn-outline:hover {
+    background: var(--color-ink);
+    color: #fff;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .input {
+    width: 100%;
+    border: 1px solid var(--color-powder);
+    background: #fff;
+    border-radius: 14px;
+    padding: 0.75rem 1rem;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .input:focus {
+    border-color: var(--color-berry);
+  }
+  .input-error {
+    border-color: #c81e45;
+    background: #fff5f7;
+  }
 }
 
 .no-scrollbar {

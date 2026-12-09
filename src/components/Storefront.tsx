@@ -105,8 +105,8 @@ export function Storefront({
         </div>
       </div>
 
-      {/* Категории — удобный горизонтальный свайп на телефоне без скроллбара */}
-      <div className="no-scrollbar -mx-3 mt-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:gap-2 sm:px-0 md:flex-wrap">
+      {/* Категории — border вместо ring, чтобы обводка никогда не обрезалась по краям */}
+      <div className="no-scrollbar -mx-3 mt-3 flex items-center gap-1.5 overflow-x-auto px-3 py-1 sm:mx-0 sm:gap-2 sm:px-0 md:flex-wrap">
         <Pill active={!category} onClick={() => setCategory("")}>
           Все <span className="opacity-65">{products.length}</span>
         </Pill>
@@ -229,8 +229,8 @@ function Pill({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-9 shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition sm:px-4 sm:text-sm ${
-        active ? "bg-berry text-white shadow-xs" : "bg-white text-ink ring-1 ring-powder/70 hover:ring-berry"
+      className={`min-h-9 shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition sm:px-4 sm:text-sm ${
+        active ? "border-berry bg-berry text-white shadow-xs" : "border-powder bg-white text-ink hover:border-berry"
       }`}
     >
       {children}

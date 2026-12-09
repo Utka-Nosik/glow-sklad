@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "./CartProvider";
+import { CartIcon, InstagramIcon, TelegramIcon, WhatsAppIcon } from "./Icons";
 import { site, whatsappLink } from "@/lib/config";
 
 const infoItems = [
@@ -63,22 +64,33 @@ export function MobileBottomNav() {
               ))}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="mt-4 grid grid-cols-3 gap-2">
               <a
                 href={whatsappLink("Здравствуйте! Пишу с сайта GLOW SKLAD")}
                 target="_blank"
                 rel="noreferrer"
-                className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#25D366] px-4 text-sm font-semibold text-white"
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#25D366] px-3 text-xs font-semibold text-white"
               >
+                <WhatsAppIcon size={16} />
                 WhatsApp
               </a>
               <a
                 href={site.instagram}
                 target="_blank"
                 rel="noreferrer"
-                className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-berry/10 px-4 text-sm font-semibold text-berry"
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-berry/10 px-3 text-xs font-semibold text-berry"
               >
+                <InstagramIcon size={16} />
                 Instagram
+              </a>
+              <a
+                href={site.telegram}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-[#229ED9]/12 px-3 text-xs font-semibold text-[#1880b8]"
+              >
+                <TelegramIcon size={16} />
+                Telegram
               </a>
             </div>
             <p className="mt-3 text-center text-[11px] text-muted">
@@ -138,10 +150,7 @@ export function MobileBottomNav() {
             }`}
           >
             <span className="relative">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <path d="M6 7h12l-1 13H7L6 7Z" strokeLinejoin="round" />
-                <path d="M9 7a3 3 0 0 1 6 0" />
-              </svg>
+              <CartIcon size={21} />
               {ready && count > 0 && (
                 <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-berry px-1 text-[10px] font-bold text-white">
                   {count}

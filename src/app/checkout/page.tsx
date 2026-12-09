@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { formatPrice } from "@/lib/config";
 import { deliveryLabels, paymentLabels, submitOrder, type DeliveryMethod, type PaymentMethod } from "@/lib/orders";
+
+type FieldErrors = {
+  name?: string;
+  phone?: string;
+  address?: string;
+  general?: string;
+};
 
 export default function CheckoutPage() {
   const { lines, ready, total, isWholesale, clear } = useCart();
@@ -16,7 +23,11 @@ export default function CheckoutPage() {
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState("");
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const addressRef = useRef<HTMLInputElement>(null);
 
   if (!ready) return <div className="mx-auto max-w-7xl px-4 py-24 text-center text-muted">Загрузка…</div>;
 
@@ -25,9 +36,15 @@ export default function CheckoutPage() {
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <div className="text-6xl">💛</div>
         <h1 className="mt-4 font-serif text-4xl font-semibold">Спасибо за заказ!</h1>
-        <p className="mt-2 text-muted">Мы открыли WhatsApp с текстом заказа — отправьте сообщение, и менеджер свяжется с вами для подтверждения и оплаты через Kaspi.</p>
-        <a href={sent} target="_blank" rel="noreferrer" className="btn btn-primary mt-8">Открыть WhatsApp ещё раз</a>
-        <Link href="/catalog" className="mt-4 block text-sm text-muted hover:text-berry">Вернуться в каталог</Link>
+        <p className="mt-2 text-muted">
+          Мы открыли WhatsApp с текстом заказа — отправьте сообщение, и менеджер свяжется с вами для подтверждения и оплаты через Kaspi.
+        </p>
+        <a href={sent} target="_blank" rel="noreferrer" className="btn btn-primary mt-8">
+          Открыть WhatsApp ещё раз
+        </a>
+        <Link href="/" className="mt-4 block text-sm text-muted hover:text-berry">
+          Вернуться к товарам
+        </Link>
       </div>
     );
   }
@@ -36,18 +53,46 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-24 text-center">
         <h1 className="font-serif text-4xl font-semibold">Корзина пуста</h1>
-        <Link href="/catalog" className="btn btn-primary mt-8">В каталог</Link>
+        <Link href="/" className="btn btn-primary mt-8">
+          К товарам
+        </Link>
       </div>
     );
   }
 
+  const clearFieldError = (field: keyof FieldErrors) => {
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
-    if (name.trim().length < 2) return setError("Укажите имя");
-    if (phone.replace(/\D/g, "").length < 11) return setError("Укажите корректный номер телефона");
-    if (delivery !== "pickup" && address.trim().length < 5) return setError("Укажите адрес доставки");
+    const next: FieldErrors = {};
 
+    if (name.trim().length < 2) {
+      next.name = "Укажите ваше имя";
+    }
+
+    const digits = phone.replace(/\D/g, "");
+    const hasLetters = /[a-zA-Zа-яА-ЯёЁ]/.test(phone);
+    if (hasLetters) {
+      next.phone = "Номер должен содержать только цифры, например +7 705 123 45 67";
+    } else if (digits.length < 11 || digits.length > 12) {
+      next.phone = "Укажите полный номер телефона (11 цифр), например +7 705 123 45 67";
+    }
+
+    if (delivery !== "pickup" && address.trim().length < 5) {
+      next.address = delivery === "almaty" ? "Укажите улицу и номер дома" : "Укажите город и адрес доставки";
+    }
+
+    if (Object.keys(next).length > 0) {
+      setErrors(next);
+      if (next.name) nameRef.current?.focus();
+      else if (next.phone) phoneRef.current?.focus();
+      else if (next.address) addressRef.current?.focus();
+      return;
+    }
+
+    setErrors({});
     setSending(true);
     try {
       const { redirectUrl } = await submitOrder({
@@ -71,45 +116,108 @@ export default function CheckoutPage() {
       clear();
       setSent(redirectUrl);
     } catch {
-      setError("Не удалось отправить заказ. Попробуйте ещё раз.");
+      setErrors({ general: "Не удалось отправить заказ. Попробуйте ещё раз." });
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-12">
-      <h1 className="font-serif text-5xl font-semibold">Оформление заказа</h1>
-      <form onSubmit={onSubmit} onInput={() => error && setError("")} className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
-        <div className="space-y-6">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12">
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="font-serif text-4xl font-semibold sm:text-5xl">Оформление заказа</h1>
+        <Link href="/cart" className="text-sm text-muted hover:text-berry">
+          ← В корзину
+        </Link>
+      </div>
+
+      <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[1fr_380px] lg:gap-8">
+        <div className="space-y-5">
           <Section title="Контактные данные">
-            <div className="grid gap-3 md:grid-cols-2">
-              <input className="input" placeholder="Имя" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-              <input className="input" placeholder="Телефон" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-name">
+                  Имя
+                </label>
+                <input
+                  id="checkout-name"
+                  ref={nameRef}
+                  className={`input ${errors.name ? "input-error" : ""}`}
+                  placeholder="Алия"
+                  autoComplete="name"
+                  aria-invalid={Boolean(errors.name)}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    clearFieldError("name");
+                  }}
+                />
+                {errors.name && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.name}</p>}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-phone">
+                  Телефон / WhatsApp
+                </label>
+                <input
+                  id="checkout-phone"
+                  ref={phoneRef}
+                  className={`input ${errors.phone ? "input-error" : ""}`}
+                  placeholder="+7 705 123 45 67"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  aria-invalid={Boolean(errors.phone)}
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    clearFieldError("phone");
+                  }}
+                />
+                {errors.phone && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.phone}</p>}
+              </div>
             </div>
           </Section>
 
           <Section title="Способ получения">
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-2.5 md:grid-cols-3">
               {(Object.keys(deliveryLabels) as DeliveryMethod[]).map((d) => (
-                <Option key={d} active={delivery === d} onClick={() => setDelivery(d)}>{deliveryLabels[d]}</Option>
+                <Option
+                  key={d}
+                  active={delivery === d}
+                  onClick={() => {
+                    setDelivery(d);
+                    clearFieldError("address");
+                  }}
+                >
+                  {deliveryLabels[d]}
+                </Option>
               ))}
             </div>
+
             {delivery === "pickup" ? (
-              <p className="mt-3 text-sm text-muted">Бутик: ТЦ «Адем 3», сектор F2, бутик 777. Вт–Вс 08:00–19:00.</p>
+              <p className="mt-3 text-sm text-muted">Бутик: ТЦ «Адем 3», сектор F2, бутик 777 · Вт–Вс 08:00–19:00.</p>
             ) : (
-              <input
-                className="input mt-3"
-                autoComplete="street-address"
-                placeholder={delivery === "almaty" ? "Адрес: улица, дом, квартира" : "Город, адрес / отделение"}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
+              <div className="mt-3">
+                <input
+                  ref={addressRef}
+                  className={`input ${errors.address ? "input-error" : ""}`}
+                  autoComplete="street-address"
+                  aria-invalid={Boolean(errors.address)}
+                  placeholder={delivery === "almaty" ? "Улица, дом, квартира" : "Город, адрес или отделение"}
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    clearFieldError("address");
+                  }}
+                />
+                {errors.address && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.address}</p>}
+              </div>
             )}
           </Section>
 
           <Section title="Оплата">
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-2.5 md:grid-cols-2">
               {(Object.keys(paymentLabels) as PaymentMethod[]).map((p) => (
                 <Option key={p} active={payment === p} onClick={() => setPayment(p)}>
                   <span className="mr-2 rounded bg-[#f14635] px-1.5 py-0.5 text-[10px] font-bold text-white">Kaspi</span>
@@ -121,26 +229,36 @@ export default function CheckoutPage() {
           </Section>
 
           <Section title="Комментарий">
-            <textarea className="input min-h-24" placeholder="Пожелания к заказу" value={comment} onChange={(e) => setComment(e.target.value)} />
+            <textarea
+              className="input min-h-24"
+              placeholder="Пожелания к заказу или времени доставки"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+            />
           </Section>
         </div>
 
-        <aside className="h-fit space-y-4 rounded-3xl bg-white p-6 lg:sticky lg:top-32">
+        <aside className="h-fit space-y-4 rounded-3xl border border-powder/60 bg-white p-6 lg:sticky lg:top-24">
           <h2 className="font-serif text-2xl font-semibold">Ваш заказ</h2>
-          <ul className="space-y-2 text-sm">
+          <ul className="divide-y divide-powder/40 text-sm">
             {lines.map((l) => (
-              <li key={l.productId + (l.shade ?? "")} className="flex justify-between gap-3">
-                <span className="text-muted">{l.product.brand} {l.product.name}{l.shade ? ` (${l.shade})` : ""} × {l.qty}</span>
-                <span className="shrink-0">{formatPrice(l.lineTotal)}</span>
+              <li key={l.productId + (l.shade ?? "")} className="flex justify-between gap-3 py-2.5 first:pt-0">
+                <span className="text-muted">
+                  {l.product.brand} {l.product.name}
+                  {l.shade ? ` (${l.shade})` : ""} × {l.qty}
+                </span>
+                <span className="shrink-0 font-medium">{formatPrice(l.lineTotal)}</span>
               </li>
             ))}
           </ul>
-          <div className="border-t border-powder pt-3 text-sm text-muted">Цены: {isWholesale ? "оптовые" : "розничные"} · доставка рассчитывается менеджером</div>
+          <div className="border-t border-powder pt-3 text-xs text-muted">
+            Цены: {isWholesale ? "оптовые" : "розничные"} · доставка рассчитывается менеджером
+          </div>
           <div className="flex items-end justify-between">
             <span className="font-semibold">Итого</span>
             <span className="text-2xl font-bold">{formatPrice(total)}</span>
           </div>
-          {error && <p className="rounded-xl bg-berry/10 p-3 text-sm text-berry">{error}</p>}
+          {errors.general && <p className="rounded-xl bg-[#fff5f7] p-3 text-xs font-medium text-[#c81e45]">{errors.general}</p>}
           <button type="submit" className="btn btn-primary w-full" disabled={sending}>
             {sending ? "Отправляем…" : "Подтвердить заказ"}
           </button>
@@ -153,7 +271,7 @@ export default function CheckoutPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-3xl bg-white p-6">
+    <section className="rounded-3xl border border-powder/60 bg-white p-5 sm:p-6">
       <h2 className="mb-4 font-serif text-2xl font-semibold">{title}</h2>
       {children}
     </section>
@@ -165,7 +283,9 @@ function Option({ active, onClick, children }: { active: boolean; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center rounded-2xl border-2 p-4 text-left text-sm font-medium transition ${active ? "border-berry bg-berry/5" : "border-powder hover:border-rose"}`}
+      className={`flex min-h-12 items-center rounded-2xl border-2 px-4 py-3 text-left text-sm font-medium transition ${
+        active ? "border-berry bg-berry/5" : "border-powder hover:border-rose"
+      }`}
     >
       {children}
     </button>
