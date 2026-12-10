@@ -1,5 +1,5 @@
 // Оформление заказа.
-// Этап 2: заказ отправляется на сервер (/api/orders), где создаётся непроведённый черновик
+// Заказ отправляется на сервер (/api/orders), где создаётся непроведённый черновик
 // «Реализация товаров» в Paloma365 (остатки НЕ списываются до подтверждения менеджером),
 // а затем возвращается ссылка в WhatsApp с номером заказа из Paloma365.
 
@@ -40,32 +40,64 @@ export type Order = {
   total: number;
 };
 
-export function orderToText(order: Order) {
-  const rows = order.lines.map(
-    (l, i) =>
-      `${i + 1}. ${l.brand} ${l.name}${l.shade ? ` (оттенок ${l.shade})` : ""} — ${l.qty} шт × ${formatPrice(l.unitPrice)}`,
-  );
-  const header = order.orderNumber
-    ? `🛍 Заказ №${order.orderNumber} с сайта ${site.name}`
-    : `🛍 Новый заказ с сайта ${site.name}`;
+const GENERIC_BRANDS = new Set(["бады", "glow sklad"]);
 
-  return [
-    header,
+function formatLineTitle(l: OrderLine): string {
+  const brand = l.brand.trim();
+  const name = l.name.trim();
+  const skipBrand =
+    !brand ||
+    GENERIC_BRANDS.has(brand.toLowerCase()) ||
+    name.toLowerCase().includes(brand.toLowerCase());
+  const base = skipBrand ? name : `${brand} — ${name}`;
+  return l.shade ? `${base} (оттенок ${l.shade})` : base;
+}
+
+/**
+ * Формирует чистое, аккуратное сообщение для WhatsApp без проблемных эмодзи
+ * (которые на некоторых устройствах ломаются в символ «»).
+ */
+export function orderToText(order: Order) {
+  const rows = order.lines.map((l, i) => {
+    const lineSum = l.qty * l.unitPrice;
+    const qtyPart =
+      l.qty > 1
+        ? `${l.qty} шт × ${formatPrice(l.unitPrice)} = *${formatPrice(lineSum)}*`
+        : `1 шт — *${formatPrice(lineSum)}*`;
+    return `${i + 1}. ${formatLineTitle(l)}\n   ${qtyPart}`;
+  });
+
+  const orderTitle = order.orderNumber
+    ? `*Заказ №${order.orderNumber}*`
+    : `*Новый заказ*`;
+
+  const lines: string[] = [
+    `Здравствуйте! Оформил(а) заказ на сайте *${site.name}*.`,
     "",
+    orderTitle,
+    "--------------------",
     ...rows,
+    "--------------------",
+    `*Итого:* *${formatPrice(order.total)}* (${order.isWholesale ? "оптовые цены" : "розничные цены"})`,
     "",
-    `Цены: ${order.isWholesale ? "оптовые" : "розничные"}`,
-    `Итого: ${formatPrice(order.total)}`,
-    "",
-    `Имя: ${order.customer.name}`,
-    `Телефон: ${order.customer.phone}`,
-    `Получение: ${deliveryLabels[order.delivery]}`,
-    order.address ? `Адрес: ${order.address}` : "",
-    `Оплата: ${paymentLabels[order.payment]}`,
-    order.comment ? `Комментарий: ${order.comment}` : "",
-  ]
-    .filter((l, i, arr) => l !== "" || arr[i - 1] !== "")
-    .join("\n");
+    `*Имя:* ${order.customer.name}`,
+    `*Телефон:* ${order.customer.phone}`,
+    `*Получение:* ${deliveryLabels[order.delivery]}`,
+  ];
+
+  if (order.address) {
+    lines.push(`*Адрес:* ${order.address}`);
+  }
+
+  lines.push(`*Оплата:* ${paymentLabels[order.payment]}`);
+
+  if (order.comment) {
+    lines.push(`*Комментарий:* ${order.comment}`);
+  }
+
+  lines.push("", "Буду ждать подтверждения заказа. Спасибо!");
+
+  return lines.join("\n");
 }
 
 export type SubmitOrderResponse = {
