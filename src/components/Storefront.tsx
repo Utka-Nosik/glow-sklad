@@ -1,29 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { brands, categories, products, type SkinType } from "@/lib/products";
+import { useEffect, useMemo, useState } from "react";
+import { categories, type Product } from "@/lib/products";
 import { site } from "@/lib/config";
 import { ProductCard } from "./ProductCard";
+import { useCart } from "./CartProvider";
 
-const skinTypes: SkinType[] = ["Жирная", "Сухая", "Чувствительная", "Проблемная", "Комбинированная"];
-type Sort = "popular" | "cheap" | "expensive" | "new";
+type Sort = "popular" | "cheap" | "expensive";
+const PAGE_SIZE = 24;
 
 export function Storefront({
+  products,
+  brands,
   initialCategory = "",
   initialBrand = "",
   initialQuery = "",
 }: {
+  products: Product[];
+  brands: string[];
   initialCategory?: string;
   initialBrand?: string;
   initialQuery?: string;
 }) {
+  const { registerProducts } = useCart();
   const [category, setCategory] = useState(initialCategory);
   const [brand, setBrand] = useState(initialBrand);
-  const [skin, setSkin] = useState("");
+  const [onlyInStock, setOnlyInStock] = useState(false);
   const [query, setQuery] = useState(initialQuery);
   const [sort, setSort] = useState<Sort>("popular");
   const [showFilters, setShowFilters] = useState(Boolean(initialBrand));
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    registerProducts(products);
+  }, [products, registerProducts]);
+
+  // Счётчики по категориям
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of products) {
+      map.set(p.category, (map.get(p.category) ?? 0) + 1);
+    }
+    return map;
+  }, [products]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -31,30 +51,42 @@ export function Storefront({
       (p) =>
         (!category || p.category === category) &&
         (!brand || p.brand === brand) &&
-        (!skin || p.skinTypes.includes(skin as SkinType) || p.skinTypes.includes("Все типы")) &&
-        (!q || `${p.name} ${p.brand} ${p.description}`.toLowerCase().includes(q)),
+        (!onlyInStock || p.inStock) &&
+        (!q || `${p.name} ${p.brand} ${p.barcode ?? ""}`.toLowerCase().includes(q)),
     );
-    if (sort === "popular") return list;
-    return [...list].sort((a, b) => {
-      if (sort === "cheap") return a.price - b.price;
-      if (sort === "expensive") return b.price - a.price;
-      return Number(b.tags?.includes("new") ?? 0) - Number(a.tags?.includes("new") ?? 0);
-    });
-  }, [category, brand, skin, query, sort]);
 
-  const activeFiltersCount = Number(Boolean(brand)) + Number(Boolean(skin));
-  const hasFilters = Boolean(category || brand || skin || query);
+    if (sort === "popular") return list;
+
+    // Товары «Нет в наличии» ВСЕГДА остаются строго в самом низу при любой сортировке
+    return [...list].sort((a, b) => {
+      if (a.inStock !== b.inStock) return a.inStock ? -1 : 1;
+      if (sort === "cheap") return a.price - b.price;
+      return b.price - a.price;
+    });
+  }, [products, category, brand, onlyInStock, query, sort]);
+
+  const inStockFilteredCount = useMemo(
+    () => filtered.reduce((acc, p) => acc + (p.inStock ? 1 : 0), 0),
+    [filtered],
+  );
+
+  const visible = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
+  const remaining = Math.max(0, filtered.length - visible.length);
+
+  const activeFiltersCount = Number(Boolean(brand)) + Number(onlyInStock);
+  const hasFilters = Boolean(category || brand || onlyInStock || query);
 
   const resetAll = () => {
     setCategory("");
     setBrand("");
-    setSkin("");
+    setOnlyInStock(false);
     setQuery("");
+    setVisibleCount(PAGE_SIZE);
   };
 
   return (
     <div className="mx-auto max-w-7xl px-3 pb-28 pt-3 sm:px-4 sm:pb-24 sm:pt-6">
-      {/* Компактная строка: поиск + фильтры + сортировка (text-base на мобилке = нет автозума на iPhone) */}
+      {/* Поиск + фильтры + сортировка (text-base на мобилке = без автозума на iPhone) */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <svg
@@ -72,8 +104,11 @@ export function Storefront({
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Найти товар или бренд…"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            placeholder="Найти товар, бренд или штрихкод…"
             className="w-full rounded-xl border border-powder/80 bg-white py-2.5 pl-10 pr-4 text-base outline-none transition focus:border-berry sm:text-sm"
           />
         </div>
@@ -93,27 +128,43 @@ export function Storefront({
 
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
+            onChange={(e) => {
+              setSort(e.target.value as Sort);
+              setVisibleCount(PAGE_SIZE);
+            }}
             aria-label="Сортировка"
             className="min-h-11 rounded-xl border border-powder/80 bg-white px-3 py-2 text-base outline-none focus:border-berry sm:min-h-10 sm:text-sm"
           >
             <option value="popular">Популярные</option>
             <option value="cheap">Дешевле</option>
             <option value="expensive">Дороже</option>
-            <option value="new">Новинки</option>
           </select>
         </div>
       </div>
 
-      {/* Категории — border вместо ring, чтобы обводка никогда не обрезалась по краям */}
+      {/* Категории */}
       <div className="no-scrollbar -mx-3 mt-3 flex items-center gap-1.5 overflow-x-auto px-3 py-1 sm:mx-0 sm:gap-2 sm:px-0 md:flex-wrap">
-        <Pill active={!category} onClick={() => setCategory("")}>
+        <Pill
+          active={!category}
+          onClick={() => {
+            setCategory("");
+            setVisibleCount(PAGE_SIZE);
+          }}
+        >
           Все <span className="opacity-65">{products.length}</span>
         </Pill>
         {categories.map((c) => {
-          const n = products.filter((p) => p.category === c.id).length;
+          const n = categoryCounts.get(c.id) ?? 0;
+          if (n === 0) return null;
           return (
-            <Pill key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
+            <Pill
+              key={c.id}
+              active={category === c.id}
+              onClick={() => {
+                setCategory(c.id);
+                setVisibleCount(PAGE_SIZE);
+              }}
+            >
               {c.name} <span className="opacity-65">{n}</span>
             </Pill>
           );
@@ -142,11 +193,14 @@ export function Storefront({
                 <div className="mb-1.5 text-xs font-semibold text-muted sm:hidden">Бренд</div>
                 <select
                   value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
+                  onChange={(e) => {
+                    setBrand(e.target.value);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
                   aria-label="Бренд"
                   className="w-full rounded-xl border border-powder/80 bg-cream px-3 py-2.5 text-base outline-none focus:border-berry sm:w-auto sm:py-2 sm:text-sm"
                 >
-                  <option value="">Все бренды</option>
+                  <option value="">Все бренды ({brands.length})</option>
                   {brands.map((b) => (
                     <option key={b} value={b}>
                       {b}
@@ -155,24 +209,18 @@ export function Storefront({
                 </select>
               </div>
 
-              <div>
-                <div className="mb-1.5 text-xs font-semibold text-muted sm:hidden">Тип кожи</div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 hidden text-xs font-medium text-muted sm:inline">Кожа:</span>
-                  {skinTypes.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => setSkin(skin === s ? "" : s)}
-                      className={`rounded-full border px-3.5 py-2 text-xs font-medium transition sm:px-3 sm:py-1 ${
-                        skin === s ? "border-berry bg-berry text-white" : "border-powder bg-cream hover:border-berry"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <label className="flex cursor-pointer select-none items-center gap-2.5 rounded-xl border border-powder/80 bg-cream px-3.5 py-2.5 text-sm font-medium text-ink transition hover:border-berry sm:py-2">
+                <input
+                  type="checkbox"
+                  checked={onlyInStock}
+                  onChange={(e) => {
+                    setOnlyInStock(e.target.checked);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                  className="h-4 w-4 accent-berry"
+                />
+                <span>Только в наличии</span>
+              </label>
 
               {hasFilters && (
                 <button
@@ -196,21 +244,40 @@ export function Storefront({
         </>
       )}
 
-      {/* Компактная полоса про опт — 1 строка на телефоне, не съедает экран */}
+      {/* Компактная строка статуса и опта */}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted sm:mt-3.5">
-        <span className="shrink-0">Товаров: {filtered.length}</span>
-        <Link href="/opt" className="truncate rounded-full bg-berry/10 px-3 py-1 font-medium text-berry hover:bg-berry/15">
-          Опт от {site.wholesaleMin.toLocaleString("ru-RU")} ₸ в корзине →
+        <span className="truncate">
+          Товаров: <b className="text-ink">{filtered.length}</b> · в наличии {inStockFilteredCount}
+        </span>
+        <Link href="/opt" className="shrink-0 rounded-full bg-berry/10 px-3 py-1 font-medium text-berry hover:bg-berry/15">
+          Опт от {site.wholesaleMin.toLocaleString("ru-RU")} ₸ →
         </Link>
       </div>
 
       {/* Сетка товаров */}
-      {filtered.length ? (
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
+      {visible.length ? (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+            {visible.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+
+          {remaining > 0 && (
+            <div className="mt-7 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-powder bg-white px-7 py-2.5 text-sm font-semibold text-ink shadow-xs transition hover:border-berry hover:text-berry active:scale-[0.98]"
+              >
+                Показать ещё {Math.min(PAGE_SIZE, remaining)} из {remaining}
+              </button>
+              <span className="text-xs text-muted">
+                Показано {visible.length} из {filtered.length}
+              </span>
+            </div>
+          )}
+        </>
       ) : (
         <div className="mt-6 rounded-2xl bg-white p-10 text-center">
           <p className="font-semibold">Ничего не найдено</p>

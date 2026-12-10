@@ -1,29 +1,37 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import type { Metadata } from "next";
-import { getCategory, getProduct, products } from "@/lib/products";
+import { getCategory } from "@/lib/products";
+import { getPalomaProductBySlugOrId } from "@/lib/paloma";
 import { formatPrice, site } from "@/lib/config";
 import { ProductVisual } from "@/components/ProductVisual";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductBuyBox } from "@/components/ProductBuyBox";
 
-export function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
-  const p = getProduct(slug);
-  return p ? { title: `${p.brand} ${p.name}`, description: p.description } : {};
+  await connection();
+  try {
+    const { slug } = await params;
+    const { product } = await getPalomaProductBySlugOrId(slug);
+    return product ? { title: `${product.brand} ${product.name}`, description: product.description } : {};
+  } catch {
+    return {};
+  }
 }
 
 async function ProductContent({ params }: { params: PageProps<"/product/[slug]">["params"] }) {
+  await connection();
   const { slug } = await params;
-  const product = getProduct(slug);
+  const { product, catalog } = await getPalomaProductBySlugOrId(slug);
   if (!product) notFound();
+
   const category = getCategory(product.category);
-  const related = products.filter((p) => p.category === product.category && p.id !== product.id).slice(0, 4);
+  const showWholesale = Boolean(product.hasWholesalePrice && product.wholesalePrice < product.price);
+  const related = catalog.products
+    .filter((p) => p.id !== product.id && p.inStock && (p.brand === product.brand || p.category === product.category))
+    .slice(0, 4);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 md:py-10">
@@ -41,19 +49,31 @@ async function ProductContent({ params }: { params: PageProps<"/product/[slug]">
         <ProductVisual product={product} className="aspect-[3/4] rounded-[2rem]" />
 
         <div>
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-muted">{product.brand}</span>
-          <h1 className="mt-2 font-serif text-4xl font-semibold leading-tight md:text-5xl">{product.name}</h1>
-          {product.volume && <p className="mt-2 text-muted">Объём: {product.volume}</p>}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-semibold uppercase tracking-[0.25em] text-muted">{product.brand}</span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                product.inStock ? "bg-sage/20 text-[#4a633b]" : "bg-sand text-muted"
+              }`}
+            >
+              {product.inStock ? `В наличии · ${product.stock} шт` : "Нет в наличии"}
+            </span>
+          </div>
+
+          <h1 className="mt-2 font-serif text-3xl font-semibold leading-tight sm:text-4xl md:text-5xl">{product.name}</h1>
+          {product.volume && <p className="mt-2 text-muted">Объём / фасовка: {product.volume}</p>}
 
           <div className="mt-6 flex flex-wrap gap-3">
             <div className="rounded-2xl bg-white px-5 py-3">
-              <div className="text-xs text-muted">Штучно</div>
+              <div className="text-xs text-muted">Розничная цена</div>
               <div className="text-2xl font-bold">{formatPrice(product.price)}</div>
             </div>
-            <div className="rounded-2xl bg-berry/10 px-5 py-3">
-              <div className="text-xs text-berry">Оптом (от {site.wholesaleMin.toLocaleString("ru-RU")} ₸)</div>
-              <div className="text-2xl font-bold text-berry">{formatPrice(product.wholesalePrice)}</div>
-            </div>
+            {showWholesale && (
+              <div className="rounded-2xl bg-berry/10 px-5 py-3">
+                <div className="text-xs text-berry">Оптом (от {site.wholesaleMin.toLocaleString("ru-RU")} ₸)</div>
+                <div className="text-2xl font-bold text-berry">{formatPrice(product.wholesalePrice)}</div>
+              </div>
+            )}
           </div>
 
           <ProductBuyBox product={product} />
@@ -83,7 +103,7 @@ async function ProductContent({ params }: { params: PageProps<"/product/[slug]">
 
       {related.length > 0 && (
         <section className="mt-20">
-          <h2 className="mb-6 font-serif text-3xl font-semibold">Похожие товары</h2>
+          <h2 className="mb-6 font-serif text-3xl font-semibold">Похожие товары в наличии</h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {related.map((p) => <ProductCard key={p.id} product={p} />)}
           </div>

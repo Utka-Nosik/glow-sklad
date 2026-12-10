@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { products, type Product } from "@/lib/products";
+import type { Product } from "@/lib/products";
 import { useCart } from "@/components/CartProvider";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductVisual } from "@/components/ProductVisual";
 
 export default function FavoritesPage() {
-  const { favorites, toggleFavorite, ready } = useCart();
+  const { favoriteProducts, toggleFavorite, ready } = useCart();
   const [pendingRemove, setPendingRemove] = useState<Product | null>(null);
   const [lastRemoved, setLastRemoved] = useState<Product | null>(null);
 
@@ -29,18 +29,16 @@ export default function FavoritesPage() {
 
   if (!ready) return <div className="mx-auto max-w-7xl px-4 py-20 text-center text-muted">Загрузка…</div>;
 
-  const saved = products.filter((p) => favorites.includes(p.id));
-
   const confirmRemove = () => {
     if (!pendingRemove) return;
-    toggleFavorite(pendingRemove.id);
+    toggleFavorite(pendingRemove);
     setLastRemoved(pendingRemove);
     setPendingRemove(null);
   };
 
   const undoRemove = () => {
     if (!lastRemoved) return;
-    toggleFavorite(lastRemoved.id);
+    toggleFavorite(lastRemoved);
     setLastRemoved(null);
   };
 
@@ -48,12 +46,12 @@ export default function FavoritesPage() {
     <div className="mx-auto max-w-7xl px-3 pb-28 pt-5 sm:px-4 sm:pt-8">
       <div className="flex items-baseline justify-between gap-3">
         <h1 className="font-serif text-3xl font-semibold sm:text-4xl">Избранное</h1>
-        {saved.length > 0 && <span className="text-xs text-muted">Сохранено: {saved.length}</span>}
+        {favoriteProducts.length > 0 && <span className="text-xs text-muted">Сохранено: {favoriteProducts.length}</span>}
       </div>
 
-      {saved.length ? (
+      {favoriteProducts.length ? (
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {saved.map((p) => (
+          {favoriteProducts.map((p) => (
             <ProductCard key={p.id} product={p} onRemoveFavorite={setPendingRemove} />
           ))}
         </div>

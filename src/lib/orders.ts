@@ -1,8 +1,9 @@
 // Оформление заказа.
-// Этап 1: заказ формируется в текст и отправляется в WhatsApp.
-// Этап 2: здесь будет вызов API-роута, который создаёт заказ в Paloma365.
+// Этап 2: заказ отправляется на сервер (/api/orders), где создаётся непроведённый черновик
+// «Реализация товаров» в Paloma365 (остатки НЕ списываются до подтверждения менеджером),
+// а затем возвращается ссылка в WhatsApp с номером заказа из Paloma365.
 
-import { formatPrice, site, whatsappLink } from "./config";
+import { formatPrice, site } from "./config";
 
 export type DeliveryMethod = "pickup" | "almaty" | "kazakhstan";
 export type PaymentMethod = "kaspi-transfer" | "kaspi-qr";
@@ -18,9 +19,17 @@ export const paymentLabels: Record<PaymentMethod, string> = {
   "kaspi-qr": "Kaspi QR (при получении / в бутике)",
 };
 
-export type OrderLine = { name: string; brand: string; shade?: string; qty: number; unitPrice: number; palomaId?: string };
+export type OrderLine = {
+  name: string;
+  brand: string;
+  shade?: string;
+  qty: number;
+  unitPrice: number;
+  palomaId?: string;
+};
 
 export type Order = {
+  orderNumber?: string;
   customer: { name: string; phone: string };
   delivery: DeliveryMethod;
   address?: string;
@@ -33,10 +42,15 @@ export type Order = {
 
 export function orderToText(order: Order) {
   const rows = order.lines.map(
-    (l, i) => `${i + 1}. ${l.brand} ${l.name}${l.shade ? ` (оттенок ${l.shade})` : ""} — ${l.qty} шт × ${formatPrice(l.unitPrice)}`,
+    (l, i) =>
+      `${i + 1}. ${l.brand} ${l.name}${l.shade ? ` (оттенок ${l.shade})` : ""} — ${l.qty} шт × ${formatPrice(l.unitPrice)}`,
   );
+  const header = order.orderNumber
+    ? `🛍 Заказ №${order.orderNumber} с сайта ${site.name}`
+    : `🛍 Новый заказ с сайта ${site.name}`;
+
   return [
-    `🛍 Новый заказ с сайта ${site.name}`,
+    header,
     "",
     ...rows,
     "",
@@ -54,8 +68,37 @@ export function orderToText(order: Order) {
     .join("\n");
 }
 
-/** Отправка заказа. Возвращает ссылку для перехода (этап 1 — WhatsApp). */
-export async function submitOrder(order: Order): Promise<{ redirectUrl: string }> {
-  // TODO (этап 2): POST /api/orders → создание заказа в Paloma365
-  return { redirectUrl: whatsappLink(orderToText(order)) };
+export type SubmitOrderResponse = {
+  redirectUrl: string;
+  orderNumber: string;
+  documentId: string;
+  total: number;
+  isWholesale: boolean;
+};
+
+/** Отправка заказа: создаёт черновик в Paloma365 и возвращает ссылку на WhatsApp */
+export async function submitOrder(order: Order): Promise<SubmitOrderResponse> {
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      customer: order.customer,
+      delivery: order.delivery,
+      address: order.address,
+      payment: order.payment,
+      comment: order.comment,
+      lines: order.lines.map((l) => ({
+        itemId: l.palomaId,
+        palomaId: l.palomaId,
+        qty: l.qty,
+        shade: l.shade,
+      })),
+    }),
+  });
+
+  const data = (await res.json()) as Partial<SubmitOrderResponse> & { error?: string };
+  if (!res.ok || !data.redirectUrl) {
+    throw new Error(data.error || "Не удалось оформить заказ. Попробуйте ещё раз.");
+  }
+  return data as SubmitOrderResponse;
 }

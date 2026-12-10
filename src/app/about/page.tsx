@@ -1,17 +1,46 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { brands } from "@/lib/products";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getPalomaCatalog } from "@/lib/paloma";
 import { site } from "@/lib/config";
 
 export const metadata: Metadata = { title: "О нас" };
 
-export default function AboutPage() {
-  const carriedBrands = brands.filter((b) => b !== "GLOW SKLAD");
+async function LiveBrandsList() {
+  await connection();
+  const catalog = await getPalomaCatalog().catch(() => null);
+  const carriedBrands = catalog
+    ? Array.from(
+        new Set(
+          catalog.products
+            .filter((p) => p.inStock && p.brand !== "GLOW SKLAD" && p.brand !== "БАДЫ")
+            .map((p) => p.brand),
+        ),
+      )
+        .sort((a, b) => a.localeCompare(b, "ru"))
+        .slice(0, 32)
+    : ["SKIN1004", "ROUND LAB", "DR. ALTHEA", "AXIS-Y", "CELIMAX", "CENTELLIAN 24", "DR.HANA", "POM 7"];
 
   return (
+    <div className="flex flex-wrap gap-2.5">
+      {carriedBrands.map((b) => (
+        <Link
+          key={b}
+          href={`/?brand=${encodeURIComponent(b)}`}
+          className="border border-ink/20 px-4 py-2 text-sm font-medium text-ink transition hover:border-berry hover:bg-berry hover:text-white"
+        >
+          {b}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export default function AboutPage() {
+  return (
     <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:pt-14">
-      {/* Editorial header + asymmetric photography */}
       <div className="grid gap-10 border-b border-ink/15 pb-12 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-berry">О магазине</p>
@@ -42,26 +71,16 @@ export default function AboutPage() {
         </div>
       </div>
 
-      {/* Brands directory — clickable straight into filtered storefront */}
       <section className="grid gap-6 border-b border-ink/15 py-12 md:grid-cols-[240px_1fr]">
         <div>
           <h2 className="font-serif text-2xl font-semibold">Бренды в наличии</h2>
           <p className="mt-1 text-xs text-muted">Нажмите на бренд, чтобы открыть товары</p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          {carriedBrands.map((b) => (
-            <Link
-              key={b}
-              href={`/?brand=${encodeURIComponent(b)}`}
-              className="border border-ink/20 px-4 py-2 text-sm font-medium text-ink transition hover:border-berry hover:bg-berry hover:text-white"
-            >
-              {b}
-            </Link>
-          ))}
-        </div>
+        <Suspense fallback={<div className="text-sm text-muted">Загрузка брендов…</div>}>
+          <LiveBrandsList />
+        </Suspense>
       </section>
 
-      {/* Pull quote from real Instagram highlights */}
       <section className="grid gap-6 py-12 md:grid-cols-[240px_1fr]">
         <div className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Отзывы покупателей</div>
         <div>

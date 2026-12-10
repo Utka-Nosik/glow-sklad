@@ -43,13 +43,18 @@ export function CartDrawer() {
     total,
     retailTotal,
     wholesaleTotal,
+    hasWholesaleDiscount,
     isWholesale,
     toWholesale,
     setQty,
     remove,
     drawerOpen,
     closeDrawer,
+    ready,
   } = useCart();
+
+  const safeLines = ready ? lines : [];
+  const safeCount = ready ? count : 0;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +76,6 @@ export function CartDrawer() {
 
   return (
     <>
-      {/* Плавная анимация открытия/закрытия: шторка снизу на мобилке, выезд справа на ПК */}
       <div
         aria-hidden={!drawerOpen}
         className={`fixed inset-0 z-50 flex items-end justify-end transition-visibility duration-300 sm:items-stretch ${
@@ -97,7 +101,7 @@ export function CartDrawer() {
 
           <div className="flex items-center justify-between border-b border-powder/60 bg-white px-5 py-3.5 sm:py-4">
             <h2 className="text-lg font-bold">
-              Корзина {count > 0 && <span className="text-sm font-medium text-muted">({count})</span>}
+              Корзина {safeCount > 0 && <span className="text-sm font-medium text-muted">({safeCount})</span>}
             </h2>
             <button
               type="button"
@@ -109,7 +113,7 @@ export function CartDrawer() {
             </button>
           </div>
 
-          {!lines.length ? (
+          {!safeLines.length ? (
             <div className="flex flex-1 flex-col items-center justify-center px-6 py-14 text-center">
               <div className="text-5xl">🛍</div>
               <p className="mt-3 text-base font-semibold">Корзина пока пуста</p>
@@ -120,24 +124,26 @@ export function CartDrawer() {
             </div>
           ) : (
             <>
-              <div className="border-b border-powder/50 bg-white/85 px-5 py-3">
-                <div className="flex items-center justify-between text-xs">
-                  {isWholesale ? (
-                    <span className="font-semibold text-berry">🎉 Оптовые цены применены!</span>
-                  ) : (
-                    <span className="text-muted">
-                      Ещё <b className="text-ink">{formatPrice(toWholesale)}</b> до оптовых цен
-                    </span>
-                  )}
-                  <span className="text-[11px] text-muted">{Math.round(progress)}%</span>
+              {hasWholesaleDiscount && (
+                <div className="border-b border-powder/50 bg-white/85 px-5 py-3">
+                  <div className="flex items-center justify-between text-xs">
+                    {isWholesale ? (
+                      <span className="font-semibold text-berry">🎉 Оптовые цены применены!</span>
+                    ) : (
+                      <span className="text-muted">
+                        Ещё <b className="text-ink">{formatPrice(toWholesale)}</b> до оптовых цен
+                      </span>
+                    )}
+                    <span className="text-[11px] text-muted">{Math.round(progress)}%</span>
+                  </div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand">
+                    <div className="h-full rounded-full bg-berry transition-all duration-300" style={{ width: `${progress}%` }} />
+                  </div>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand">
-                  <div className="h-full rounded-full bg-berry transition-all duration-300" style={{ width: `${progress}%` }} />
-                </div>
-              </div>
+              )}
 
               <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 sm:p-4">
-                {lines.map((l) => (
+                {safeLines.map((l) => (
                   <div key={l.productId + (l.shade ?? "")} className="flex gap-3 rounded-2xl bg-white p-3 shadow-xs">
                     <Link href={`/product/${l.product.slug}`} onClick={closeDrawer} className="shrink-0">
                       <ProductVisual product={l.product} className="h-20 w-16 rounded-xl" />
@@ -192,7 +198,7 @@ export function CartDrawer() {
               </div>
 
               <div className="border-t border-powder/60 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5">
-                {isWholesale && (
+                {isWholesale && retailTotal > total && (
                   <div className="mb-2 flex justify-between text-xs text-berry">
                     <span>Выгода по опту</span>
                     <span className="font-semibold">−{formatPrice(retailTotal - total)}</span>

@@ -3,11 +3,24 @@
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { ProductVisual } from "@/components/ProductVisual";
-import { products } from "@/lib/products";
 import { formatPrice, site } from "@/lib/config";
 
 export default function CartPage() {
-  const { lines, ready, total, retailTotal, isWholesale, toWholesale, wholesaleTotal, add, setQty, remove, clear } = useCart();
+  const {
+    lines,
+    ready,
+    total,
+    retailTotal,
+    hasWholesaleDiscount,
+    isWholesale,
+    toWholesale,
+    wholesaleTotal,
+    catalogProducts,
+    add,
+    setQty,
+    remove,
+    clear,
+  } = useCart();
 
   if (!ready) return <div className="mx-auto max-w-7xl px-4 py-24 text-center text-muted">Загрузка…</div>;
 
@@ -26,7 +39,7 @@ export default function CartPage() {
 
   const progress = Math.min(100, (wholesaleTotal / site.wholesaleMin) * 100);
   const inCartIds = new Set(lines.map((l) => l.productId));
-  const suggestions = products.filter((p) => !inCartIds.has(p.id) && p.inStock).slice(0, 4);
+  const suggestions = catalogProducts.filter((p) => !inCartIds.has(p.id) && p.inStock).slice(0, 4);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12">
@@ -34,7 +47,6 @@ export default function CartPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_380px] lg:gap-8">
         <div className="space-y-6">
-          {/* Карточка со списком товаров на мягком структурированном фоне */}
           <div className="rounded-3xl border border-powder/60 bg-white p-4 sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-powder/50 pb-3 text-sm">
               <span className="font-semibold">Позиций: {lines.length}</span>
@@ -94,12 +106,11 @@ export default function CartPage() {
             </div>
           </div>
 
-          {/* Быстрые допродажи — убирает пустоту, когда в корзине 1 товар, и помогает добрать до опта */}
           {suggestions.length > 0 && (
             <section className="rounded-3xl bg-sand/65 p-5 sm:p-6">
               <div className="mb-4 flex items-baseline justify-between gap-2">
                 <h2 className="font-serif text-2xl font-semibold">
-                  {isWholesale ? "Добавить к заказу" : "Добрать до оптовых цен"}
+                  {isWholesale || !hasWholesaleDiscount ? "Добавить к заказу" : "Добрать до оптовых цен"}
                 </h2>
                 <Link href="/" className="text-xs font-medium text-berry hover:underline">
                   Все товары →
@@ -119,7 +130,7 @@ export default function CartPage() {
                       <div className="text-sm font-bold">{formatPrice(isWholesale ? p.wholesalePrice : p.price)}</div>
                       <button
                         type="button"
-                        onClick={() => add(p.id, 1, p.shades?.[0])}
+                        onClick={() => add(p, 1, p.shades?.[0])}
                         className="mt-1.5 w-full rounded-xl bg-berry/10 py-1.5 text-xs font-semibold text-berry transition hover:bg-berry hover:text-white"
                       >
                         + Добавить
@@ -133,29 +144,31 @@ export default function CartPage() {
         </div>
 
         <aside className="h-fit space-y-5 rounded-3xl border border-powder/60 bg-white p-6 lg:sticky lg:top-24">
-          <div className={`rounded-2xl p-4 text-sm ${isWholesale ? "bg-sage/20" : "bg-berry/8"}`}>
-            {isWholesale ? (
-              <span>
-                🎉 Применены <b>оптовые цены</b>!
-              </span>
-            ) : (
-              <span>
-                Добавьте ещё на <b>{formatPrice(toWholesale)}</b> (по опт. ценам), чтобы получить оптовые цены
-              </span>
-            )}
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
-              <div className="h-full rounded-full bg-berry transition-all" style={{ width: `${progress}%` }} />
+          {hasWholesaleDiscount && (
+            <div className={`rounded-2xl p-4 text-sm ${isWholesale ? "bg-sage/20" : "bg-berry/8"}`}>
+              {isWholesale ? (
+                <span>
+                  🎉 Применены <b>оптовые цены</b>!
+                </span>
+              ) : (
+                <span>
+                  Добавьте ещё на <b>{formatPrice(toWholesale)}</b> (по опт. ценам), чтобы получить оптовые цены
+                </span>
+              )}
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white">
+                <div className="h-full rounded-full bg-berry transition-all" style={{ width: `${progress}%` }} />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted">По розничным ценам</span>
-              <span className={isWholesale ? "text-muted line-through" : ""}>{formatPrice(retailTotal)}</span>
+              <span className="text-muted">Товары</span>
+              <span className={isWholesale && retailTotal > total ? "text-muted line-through" : ""}>{formatPrice(retailTotal)}</span>
             </div>
-            {isWholesale && (
+            {isWholesale && retailTotal > total && (
               <div className="flex justify-between text-berry">
-                <span>Экономия</span>
+                <span>Экономия по опту</span>
                 <span className="font-semibold">−{formatPrice(retailTotal - total)}</span>
               </div>
             )}

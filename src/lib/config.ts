@@ -20,4 +20,4 @@ export const whatsappLink = (text?: string) =>
   `https://wa.me/${site.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
 
 export const formatPrice = (value: number) =>
-  `${new Intl.NumberFormat("ru-RU").format(value).replace(/\u00a0/g, " ")} ${site.currency}`;
+  `${new Intl.NumberFormat("ru-RU").format(value).replace(/[\u00a0\u202f]/g, " ")} ${site.currency}`;

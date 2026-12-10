@@ -13,6 +13,12 @@ type FieldErrors = {
   general?: string;
 };
 
+type SentInfo = {
+  redirectUrl: string;
+  orderNumber: string;
+  total: number;
+};
+
 /** Принимает сырой ввод/вставку и возвращает до 10 цифр номера после +7 */
 function normalizeKzDigits(raw: string): string {
   let digits = raw.replace(/\D/g, "");
@@ -40,7 +46,7 @@ export default function CheckoutPage() {
   const [payment, setPayment] = useState<PaymentMethod>("kaspi-transfer");
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState("");
+  const [sent, setSent] = useState<SentInfo | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
 
   const nameRef = useRef<HTMLInputElement>(null);
@@ -52,13 +58,17 @@ export default function CheckoutPage() {
   // Показываем экран «Спасибо» только пока корзина пуста — если пользователь вернулся и добавил новые товары, открывается форма нового заказа
   if (sent && !lines.length) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+      <div className="mx-auto max-w-xl px-4 py-20 text-center">
         <div className="text-6xl">💛</div>
-        <h1 className="mt-4 font-serif text-4xl font-semibold">Спасибо за заказ!</h1>
-        <p className="mt-2 text-muted">
-          Мы открыли WhatsApp с текстом заказа — отправьте сообщение, и менеджер свяжется с вами для подтверждения и оплаты через Kaspi.
+        <div className="mt-4 inline-flex rounded-full bg-berry/10 px-4 py-1 text-xs font-semibold text-berry">
+          Заказ №{sent.orderNumber} · {formatPrice(sent.total)}
+        </div>
+        <h1 className="mt-3 font-serif text-4xl font-semibold">Заказ создан!</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
+          Заказ зарегистрирован в системе и ожидает подтверждения менеджера. Отправьте открывшееся сообщение в WhatsApp —
+          менеджер подтвердит наличие и пришлёт реквизиты Kaspi.
         </p>
-        <a href={sent} target="_blank" rel="noreferrer" className="btn btn-primary mt-8">
+        <a href={sent.redirectUrl} target="_blank" rel="noreferrer" className="btn btn-primary mt-8">
           Открыть WhatsApp ещё раз
         </a>
         <Link href="/" className="mt-4 block text-sm text-muted hover:text-berry">
@@ -110,7 +120,7 @@ export default function CheckoutPage() {
     setErrors({});
     setSending(true);
     try {
-      const { redirectUrl } = await submitOrder({
+      const res = await submitOrder({
         customer: { name: name.trim(), phone: `+7 ${formatKzLocal(phoneDigits)}` },
         delivery,
         address: delivery === "pickup" ? undefined : address.trim(),
@@ -124,16 +134,22 @@ export default function CheckoutPage() {
           shade: l.shade,
           qty: l.qty,
           unitPrice: l.unitPrice,
-          palomaId: l.product.palomaId,
+          palomaId: l.product.palomaId || l.product.id,
         })),
       });
       // Очищаем корзину и localStorage ДО перехода в WhatsApp, чтобы браузер гарантированно сохранил пустую корзину
       clear();
       closeDrawer();
-      setSent(redirectUrl);
-      window.open(redirectUrl, "_blank");
-    } catch {
-      setErrors({ general: "Не удалось отправить заказ. Попробуйте ещё раз." });
+      setSent({
+        redirectUrl: res.redirectUrl,
+        orderNumber: res.orderNumber,
+        total: res.total,
+      });
+      window.open(res.redirectUrl, "_blank");
+    } catch (err) {
+      setErrors({
+        general: err instanceof Error ? err.message : "Не удалось отправить заказ. Попробуйте ещё раз.",
+      });
     } finally {
       setSending(false);
     }
@@ -286,9 +302,11 @@ export default function CheckoutPage() {
           </div>
           {errors.general && <p className="rounded-xl bg-[#fff5f7] p-3 text-xs font-medium text-[#c81e45]">{errors.general}</p>}
           <button type="submit" className="btn btn-primary w-full" disabled={sending}>
-            {sending ? "Отправляем…" : "Подтвердить заказ"}
+            {sending ? "Оформляем заказ…" : "Подтвердить заказ"}
           </button>
-          <p className="text-center text-xs text-muted">Заказ будет отправлен менеджеру в WhatsApp</p>
+          <p className="text-center text-xs text-muted">
+            Заказ создастся для подтверждения менеджером и откроется WhatsApp
+          </p>
         </aside>
       </form>
     </div>

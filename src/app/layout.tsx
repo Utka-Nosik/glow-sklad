@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Montserrat, Cormorant_Garamond } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/CartProvider";
@@ -39,13 +40,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ru" className={`${montserrat.variable} ${cormorant.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>
-          <Header />
+          <Suspense fallback={<div className="h-14 border-b border-powder/60 bg-cream/90 sm:h-16" />}>
+            <Header />
+          </Suspense>
           <main className="flex-1">
             {children}
-            <DesktopFloatingCart />
+            <Suspense fallback={null}>
+              <DesktopFloatingCart />
+            </Suspense>
           </main>
           <Footer />
-          <MobileBottomNav />
+          <Suspense fallback={null}>
+            <MobileBottomNav />
+          </Suspense>
           <CartDrawer />
         </CartProvider>
       </body>

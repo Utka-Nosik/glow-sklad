@@ -1,7 +1,6 @@
 import Image from "next/image";
 import type { Product } from "@/lib/products";
 
-// Палитры для заглушек — пока нет реальных фото товаров
 const palettes: Record<string, [string, string, string]> = {
   cleansing: ["#f6e3df", "#e9c6c0", "#b0305c"],
   toners: ["#eef0e6", "#d4dcc6", "#6f8460"],
@@ -9,6 +8,7 @@ const palettes: Record<string, [string, string, string]> = {
   creams: ["#fbf1ea", "#f0d9cc", "#b0305c"],
   makeup: ["#f8e1e6", "#eebfca", "#8a1f45"],
   vitamins: ["#fdf3d9", "#f3dd9c", "#a0761b"],
+  body: ["#ebe9f3", "#d6d1e6", "#6a558f"],
   gifts: ["#f7e6ea", "#e9c3cd", "#8a1f45"],
 };
 
@@ -19,6 +19,7 @@ const shapes: Record<string, "tube" | "bottle" | "dropper" | "jar" | "box"> = {
   creams: "jar",
   makeup: "tube",
   vitamins: "bottle",
+  body: "bottle",
   gifts: "box",
 };
 
@@ -69,9 +70,17 @@ function Shape({ kind, color }: { kind: string; color: string }) {
 
 export function ProductVisual({ product, className = "" }: { product: Product; className?: string }) {
   if (product.image) {
+    const isRemote = product.image.startsWith("http://") || product.image.startsWith("https://");
     return (
       <div className={`relative overflow-hidden ${className}`}>
-        <Image src={product.image} alt={product.name} fill className="object-cover" sizes="(max-width: 768px) 50vw, 25vw" />
+        <Image
+          src={product.image}
+          alt={product.name}
+          fill
+          unoptimized={isRemote}
+          className="object-cover"
+          sizes="(max-width: 768px) 50vw, 25vw"
+        />
       </div>
     );
   }
@@ -82,9 +91,17 @@ export function ProductVisual({ product, className = "" }: { product: Product; c
       style={{ background: `radial-gradient(circle at 30% 20%, ${from}, ${to})` }}
     >
       <svg viewBox="0 0 200 200" className="h-3/4 w-3/4 drop-shadow-[0_12px_18px_rgba(58,42,42,0.15)]">
-        <Shape kind={shapes[product.category]} color={accent} />
-        <text x="100" y="130" textAnchor="middle" fontSize="8.5" fontWeight="700" fill={accent} letterSpacing="0.6">
-          {product.category === "gifts" ? "" : product.brand.toUpperCase().slice(0, 13)}
+        <Shape kind={shapes[product.category] ?? "bottle"} color={accent} />
+        <text
+          x="100"
+          y="130"
+          textAnchor="middle"
+          fontSize={product.brand.length > 10 ? "6.6" : "8.5"}
+          fontWeight="700"
+          fill={accent}
+          letterSpacing="0.4"
+        >
+          {product.category === "gifts" ? "" : product.brand.toUpperCase().slice(0, 16)}
         </text>
       </svg>
     </div>

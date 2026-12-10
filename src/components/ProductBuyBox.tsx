@@ -9,6 +9,7 @@ export function ProductBuyBox({ product }: { product: Product }) {
   const { getQty, add, setQty, openDrawer, ready } = useCart();
   const [shade, setShade] = useState<string | undefined>(product.shades?.[0]);
   const inCart = ready ? getQty(product.id, shade) : 0;
+  const showWholesale = Boolean(product.hasWholesalePrice && product.wholesalePrice < product.price);
 
   return (
     <>
@@ -33,9 +34,8 @@ export function ProductBuyBox({ product }: { product: Product }) {
           </div>
         )}
 
-        {/* Основная кнопка на ПК и в потоке на мобилке */}
         {!product.inStock ? (
-          <button disabled className="btn btn-outline w-full">
+          <button disabled className="btn btn-outline w-full cursor-not-allowed opacity-70">
             Нет в наличии
           </button>
         ) : inCart > 0 ? (
@@ -53,7 +53,7 @@ export function ProductBuyBox({ product }: { product: Product }) {
               <button
                 type="button"
                 className="flex h-12 w-12 items-center justify-center text-xl font-bold"
-                onClick={() => add(product.id, 1, shade)}
+                onClick={() => add(product, 1, shade)}
                 aria-label="Больше"
               >
                 +
@@ -64,7 +64,7 @@ export function ProductBuyBox({ product }: { product: Product }) {
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => add(product.id, 1, shade)} className="btn btn-primary min-h-12 w-full">
+          <button type="button" onClick={() => add(product, 1, shade)} className="btn btn-primary min-h-12 w-full">
             Добавить в корзину — {formatPrice(product.price)}
           </button>
         )}
@@ -84,7 +84,7 @@ export function ProductBuyBox({ product }: { product: Product }) {
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="shrink-0">
             <div className="text-base font-bold leading-tight">{formatPrice(product.price)}</div>
-            <div className="text-[11px] font-medium text-berry">Опт {formatPrice(product.wholesalePrice)}</div>
+            {showWholesale && <div className="text-[11px] font-medium text-berry">Опт {formatPrice(product.wholesalePrice)}</div>}
           </div>
 
           {!product.inStock ? (
@@ -105,7 +105,7 @@ export function ProductBuyBox({ product }: { product: Product }) {
                 <span className="w-8 text-center text-sm font-bold">{inCart}</span>
                 <button
                   type="button"
-                  onClick={() => add(product.id, 1, shade)}
+                  onClick={() => add(product, 1, shade)}
                   className="flex h-9 w-9 items-center justify-center rounded-lg bg-berry font-bold text-white"
                   aria-label="Увеличить"
                 >
@@ -119,7 +119,7 @@ export function ProductBuyBox({ product }: { product: Product }) {
           ) : (
             <button
               type="button"
-              onClick={() => add(product.id, 1, shade)}
+              onClick={() => add(product, 1, shade)}
               className="min-h-11 flex-1 rounded-xl bg-berry px-4 text-sm font-semibold text-white active:scale-[0.98]"
             >
               В корзину
