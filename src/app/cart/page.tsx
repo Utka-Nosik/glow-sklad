@@ -80,7 +80,8 @@ export default function CartPage() {
                         <span className="w-8 text-center text-sm font-semibold">{l.qty}</span>
                         <button
                           type="button"
-                          className="flex h-8 w-8 items-center justify-center font-bold hover:text-berry"
+                          disabled={l.product.stock > 0 && l.qty >= l.product.stock}
+                          className="flex h-8 w-8 items-center justify-center font-bold hover:text-berry disabled:opacity-35"
                           onClick={() => setQty(l.productId, l.qty + 1, l.shade)}
                           aria-label="Увеличить"
                         >

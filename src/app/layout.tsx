@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ru" className={`${montserrat.variable} ${cormorant.variable} h-full antialiased`}>
+    <html lang="ru" data-scroll-behavior="smooth" className={`${montserrat.variable} ${cormorant.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <CartProvider>
           <Suspense fallback={<div className="h-14 border-b border-powder/60 bg-cream/90 sm:h-16" />}>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "./CartProvider";
 import { CartIcon, InstagramIcon, TelegramIcon, WhatsAppIcon } from "./Icons";
@@ -18,6 +18,14 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const { count, favorites, openDrawer, drawerOpen, ready } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- синхронизация бейджей после гидратации внутри Suspense
+    setMounted(true);
+  }, []);
+
+  const showLive = mounted && ready;
 
   // На оформлении и внутри карточки товара внизу свои закреплённые кнопки действия
   if (pathname === "/checkout" || pathname.startsWith("/product/")) return null;
@@ -130,7 +138,7 @@ export function MobileBottomNav() {
               <svg width="21" height="21" viewBox="0 0 24 24" fill={isFav ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9">
                 <path d="M12 20.5s-7.5-4.8-9.2-9.2C1.6 8 3.6 5 6.8 5c1.9 0 3.6 1 5.2 2.8C13.6 6 15.3 5 17.2 5c3.2 0 5.2 3 4 6.3-1.7 4.4-9.2 9.2-9.2 9.2Z" strokeLinejoin="round" />
               </svg>
-              {ready && favorites.length > 0 && (
+              {showLive && favorites.length > 0 && (
                 <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-berry px-1 text-[10px] font-bold text-white">
                   {favorites.length}
                 </span>
@@ -151,7 +159,7 @@ export function MobileBottomNav() {
           >
             <span className="relative">
               <CartIcon size={21} />
-              {ready && count > 0 && (
+              {showLive && count > 0 && (
                 <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-berry px-1 text-[10px] font-bold text-white">
                   {count}
                 </span>

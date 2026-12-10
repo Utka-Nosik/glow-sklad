@@ -213,7 +213,15 @@ const IGNORED_PAREN_BRANDS = new Set([
   "япония",
   "турция",
   "франция",
+  "new price",
 ]);
+
+const BRAND_ALIASES: Record<string, string> = {
+  drcoracle: "DR.CEURACLE",
+  drcuracle: "DR.CEURACLE",
+  romand: "ROM&ND",
+  manyofactory: "MANYO",
+};
 
 function brandNormKey(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9а-яё]+/gi, "");
@@ -224,6 +232,7 @@ function extractBrand(name: string, folderName?: string, canonicalMap?: Map<stri
     const cleaned = raw.replace(/\s+/g, " ").trim();
     const key = brandNormKey(cleaned);
     if (!key) return "GLOW SKLAD";
+    if (BRAND_ALIASES[key]) return BRAND_ALIASES[key];
     const existing = canonicalMap?.get(key);
     if (existing) return existing;
     canonicalMap?.set(key, cleaned);

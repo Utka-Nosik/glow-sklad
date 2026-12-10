@@ -52,7 +52,8 @@ export function ProductBuyBox({ product }: { product: Product }) {
               <span className="w-10 text-center font-bold">{inCart}</span>
               <button
                 type="button"
-                className="flex h-12 w-12 items-center justify-center text-xl font-bold"
+                disabled={product.stock > 0 && inCart >= product.stock}
+                className="flex h-12 w-12 items-center justify-center text-xl font-bold disabled:opacity-40"
                 onClick={() => add(product, 1, shade)}
                 aria-label="Больше"
               >
@@ -105,8 +106,9 @@ export function ProductBuyBox({ product }: { product: Product }) {
                 <span className="w-8 text-center text-sm font-bold">{inCart}</span>
                 <button
                   type="button"
+                  disabled={product.stock > 0 && inCart >= product.stock}
                   onClick={() => add(product, 1, shade)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-berry font-bold text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-berry font-bold text-white disabled:opacity-45"
                   aria-label="Увеличить"
                 >
                   +

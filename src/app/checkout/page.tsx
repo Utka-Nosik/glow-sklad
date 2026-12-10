@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
+import { WhatsAppIcon } from "@/components/Icons";
 import { formatPrice } from "@/lib/config";
 import { deliveryLabels, paymentLabels, submitOrder, type DeliveryMethod, type PaymentMethod } from "@/lib/orders";
 
@@ -17,6 +18,7 @@ type SentInfo = {
   redirectUrl: string;
   orderNumber: string;
   total: number;
+  popupBlocked: boolean;
 };
 
 /** Принимает сырой ввод/вставку и возвращает до 10 цифр номера после +7 */
@@ -28,7 +30,7 @@ function normalizeKzDigits(raw: string): string {
   return digits.slice(0, 10);
 }
 
-/** Формат: 705-980-33-63 (3-3-2-2) */
+/** Формат: 771-252-53-33 (3-3-2-2) */
 function formatKzLocal(digits: string): string {
   const p1 = digits.slice(0, 3);
   const p2 = digits.slice(3, 6);
@@ -65,11 +67,18 @@ export default function CheckoutPage() {
         </div>
         <h1 className="mt-3 font-serif text-4xl font-semibold">Заказ создан!</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
-          Заказ зарегистрирован в системе и ожидает подтверждения менеджера. Отправьте открывшееся сообщение в WhatsApp —
-          менеджер подтвердит наличие и пришлёт реквизиты Kaspi.
+          {sent.popupBlocked
+            ? "Заказ зарегистрирован в системе и ожидает подтверждения менеджера. Нажмите кнопку ниже, чтобы отправить его в WhatsApp для подтверждения и оплаты через Kaspi."
+            : "Заказ зарегистрирован в системе и ожидает подтверждения менеджера. Отправьте открывшееся сообщение в WhatsApp — менеджер подтвердит наличие и пришлёт реквизиты Kaspi."}
         </p>
-        <a href={sent.redirectUrl} target="_blank" rel="noreferrer" className="btn btn-primary mt-8">
-          Открыть WhatsApp ещё раз
+        <a
+          href={sent.redirectUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="btn mt-8 bg-[#25D366] text-white shadow-md hover:bg-[#1fb857]"
+        >
+          <WhatsAppIcon size={18} />
+          {sent.popupBlocked ? "Отправить заказ в WhatsApp" : "Открыть WhatsApp ещё раз"}
         </a>
         <Link href="/" className="mt-4 block text-sm text-muted hover:text-berry">
           Вернуться к товарам
@@ -140,12 +149,13 @@ export default function CheckoutPage() {
       // Очищаем корзину и localStorage ДО перехода в WhatsApp, чтобы браузер гарантированно сохранил пустую корзину
       clear();
       closeDrawer();
+      const popup = window.open(res.redirectUrl, "_blank");
       setSent({
         redirectUrl: res.redirectUrl,
         orderNumber: res.orderNumber,
         total: res.total,
+        popupBlocked: !popup,
       });
-      window.open(res.redirectUrl, "_blank");
     } catch (err) {
       setErrors({
         general: err instanceof Error ? err.message : "Не удалось отправить заказ. Попробуйте ещё раз.",
@@ -204,7 +214,7 @@ export default function CheckoutPage() {
                     id="checkout-phone"
                     ref={phoneRef}
                     className="w-full bg-transparent px-3 py-3 text-base outline-none"
-                    placeholder="705-123-45-67"
+                    placeholder="771-123-45-67"
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"
@@ -288,6 +298,11 @@ export default function CheckoutPage() {
                 <span className="text-muted">
                   {l.product.brand} {l.product.name}
                   {l.shade ? ` (${l.shade})` : ""} × {l.qty}
+                  {!l.product.inStock && (
+                    <span className="ml-1.5 inline-block rounded bg-[#fff5f7] px-1.5 py-0.5 text-[10px] font-semibold text-[#c81e45]">
+                      нет на складе
+                    </span>
+                  )}
                 </span>
                 <span className="shrink-0 font-medium">{formatPrice(l.lineTotal)}</span>
               </li>

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "./CartProvider";
 import { CartIcon, WhatsAppIcon } from "./Icons";
@@ -17,6 +18,14 @@ const infoLinks = [
 export function Header() {
   const { count, total, favorites, openDrawer, ready } = useCart();
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- синхронизация бейджей после гидратации внутри Suspense
+    setMounted(true);
+  }, []);
+
+  const showLive = mounted && ready;
 
   return (
     <header className="sticky top-0 z-40 border-b border-powder/60 bg-white/95 backdrop-blur">
@@ -65,7 +74,7 @@ export function Header() {
             <svg width="19" height="19" viewBox="0 0 24 24" fill={pathname === "/favorites" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">
               <path d="M12 20.5s-7.5-4.8-9.2-9.2C1.6 8 3.6 5 6.8 5c1.9 0 3.6 1 5.2 2.8C13.6 6 15.3 5 17.2 5c3.2 0 5.2 3 4 6.3-1.7 4.4-9.2 9.2-9.2 9.2Z" strokeLinejoin="round" />
             </svg>
-            {ready && favorites.length > 0 && (
+            {showLive && favorites.length > 0 && (
               <span className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-berry px-1 text-[10px] font-bold text-white">
                 {favorites.length}
               </span>
@@ -79,7 +88,7 @@ export function Header() {
             aria-label="Открыть корзину"
           >
             <CartIcon size={20} />
-            {ready && count > 0 ? (
+            {showLive && count > 0 ? (
               <>
                 <span>{formatPrice(total)}</span>
                 <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-berry px-1.5 text-[11px] font-bold text-white">

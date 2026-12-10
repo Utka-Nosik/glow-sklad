@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "./CartProvider";
 import { ProductVisual } from "./ProductVisual";
@@ -10,9 +10,16 @@ import { formatPrice, site } from "@/lib/config";
 export function DesktopFloatingCart() {
   const { count, total, drawerOpen, openDrawer, ready } = useCart();
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- синхронизация после гидратации внутри Suspense
+    setMounted(true);
+  }, []);
+
   const hideFloatingBar = pathname === "/cart" || pathname === "/checkout" || pathname.startsWith("/product/");
 
-  if (!ready || count <= 0 || drawerOpen || hideFloatingBar) return null;
+  if (!mounted || !ready || count <= 0 || drawerOpen || hideFloatingBar) return null;
 
   return (
     <div className="pointer-events-none sticky bottom-5 z-30 mx-auto hidden max-w-7xl justify-end px-4 pb-5 md:flex">
@@ -180,7 +187,8 @@ export function CartDrawer() {
                           <span className="w-7 text-center text-xs font-bold">{l.qty}</span>
                           <button
                             type="button"
-                            className="flex h-8 w-8 items-center justify-center text-sm font-bold hover:text-berry"
+                            disabled={l.product.stock > 0 && l.qty >= l.product.stock}
+                            className="flex h-8 w-8 items-center justify-center text-sm font-bold hover:text-berry disabled:opacity-35"
                             onClick={() => setQty(l.productId, l.qty + 1, l.shade)}
                             aria-label="Увеличить"
                           >

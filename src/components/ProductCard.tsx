@@ -138,8 +138,10 @@ export function ProductCard({
                 <span className="text-xs font-bold sm:text-sm">{qty} шт</span>
                 <button
                   type="button"
+                  disabled={product.stock > 0 && qty >= product.stock}
                   onClick={() => add(product, 1, shade)}
-                  className="flex h-8 w-9 items-center justify-center rounded-lg bg-berry text-base font-bold text-white shadow-2xs active:scale-95 sm:w-10 sm:hover:bg-berry-dark"
+                  title={product.stock > 0 && qty >= product.stock ? `В наличии ${product.stock} шт` : undefined}
+                  className="flex h-8 w-9 items-center justify-center rounded-lg bg-berry text-base font-bold text-white shadow-2xs active:scale-95 disabled:opacity-45 sm:w-10 sm:hover:bg-berry-dark"
                   aria-label="Увеличить количество"
                 >
                   +
