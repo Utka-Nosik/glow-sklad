@@ -505,10 +505,33 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
     });
   }
 
+  // Дедупликация точных дублей по названию из базы Paloma365:
+  // оставляем карточку с большим остатком (в наличии имеет приоритет над старой пустой копией)
+  const dedupedMap = new Map<string, Product>();
+  for (const p of products) {
+    const key = p.name.toLowerCase().replace(/\s+/g, " ").trim();
+    const existing = dedupedMap.get(key);
+    if (!existing) {
+      dedupedMap.set(key, p);
+      continue;
+    }
+    const replace =
+      (p.inStock && !existing.inStock) ||
+      (p.inStock === existing.inStock && p.stock > existing.stock) ||
+      (p.inStock === existing.inStock && p.stock === existing.stock && Number(p.id) > Number(existing.id));
+    if (replace) {
+      dedupedMap.set(key, p);
+    }
+  }
+
+  const uniqueProducts = Array.from(dedupedMap.values());
+  totalInStock = uniqueProducts.reduce((acc, p) => acc + (p.inStock ? 1 : 0), 0);
+  totalOutOfStock = uniqueProducts.length - totalInStock;
+
   // Сортировка по умолчанию:
   // 1) Сначала ВСЕ товары в наличии, а товары без остатка — СТРОГО в самом низу
   // 2) Внутри «в наличии» сначала товары с фото (чтобы витрина сразу выглядела красиво), потом по остатку на складе
-  products.sort((a, b) => {
+  uniqueProducts.sort((a, b) => {
     if (a.inStock !== b.inStock) return a.inStock ? -1 : 1;
     const aHasImg = a.image ? 1 : 0;
     const bHasImg = b.image ? 1 : 0;
@@ -517,10 +540,10 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
     return a.name.localeCompare(b.name, "ru");
   });
 
-  const brands = Array.from(new Set(products.map((p) => p.brand))).sort((a, b) => a.localeCompare(b, "ru"));
+  const brands = Array.from(new Set(uniqueProducts.map((p) => p.brand))).sort((a, b) => a.localeCompare(b, "ru"));
 
   return {
-    products,
+    products: uniqueProducts,
     brands,
     updatedAt: new Date().toISOString(),
     totalInStock,
