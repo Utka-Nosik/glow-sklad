@@ -31,7 +31,7 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-powder/60 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-3.5 py-2.5 sm:px-4 sm:py-3">
         <Link href="/" className="flex items-center gap-2.5">
-          <Image src="/images/logo.jpg" alt="GLOW SKLAD" width={36} height={36} className="h-8 w-8 rounded-full object-cover ring-1 ring-powder sm:h-9 sm:w-9" />
+          <Image src="/images/logo.jpg" alt="GLOW SKLAD" width={40} height={40} className="h-9 w-9 rounded-full object-cover ring-1 ring-powder/80 sm:h-10 sm:w-10" />
           <span className="flex items-baseline gap-1.5">
             <span className="font-serif text-2xl font-semibold tracking-wide">GLOW</span>
             <span className="text-[11px] font-semibold tracking-[0.28em] text-berry">SKLAD</span>
