@@ -39,10 +39,10 @@ function resolveInitialSection(
     const hasCosm = products.some((p) => p.brand === initialBrand && p.section === "cosmetics");
     const hasVit = products.some((p) => p.brand === initialBrand && p.section === "vitamins");
     if (hasVit && !hasCosm) return "vitamins";
-    if (hasVit && hasCosm) return "all";
-    return "cosmetics";
+    if (hasCosm && !hasVit) return "cosmetics";
+    return "all";
   }
-  return "cosmetics";
+  return "all";
 }
 
 export function Storefront({
@@ -233,12 +233,19 @@ export function Storefront({
 
   return (
     <div className="mx-auto max-w-7xl px-3 pb-28 pt-3 sm:px-4 sm:pb-24 sm:pt-5">
-      {/* Главный переключатель разделов: Косметика | Витамины и БАДы | Все */}
+      {/* Главный переключатель разделов: Все (по умолчанию) | Косметика | Витамины и БАДы */}
       <div
         role="tablist"
         aria-label="Разделы каталога"
-        className="mb-3 grid grid-cols-[1.15fr_1.35fr_0.75fr] gap-1 rounded-2xl border border-powder/80 bg-white p-1 shadow-2xs sm:mb-4 sm:inline-flex sm:w-auto sm:gap-1.5"
+        className="mb-3 grid grid-cols-[0.75fr_1.05fr_1.4fr] gap-1 rounded-2xl border border-powder/80 bg-white p-1 shadow-2xs sm:mb-4 sm:inline-flex sm:w-auto sm:gap-1.5"
       >
+        <SectionButton
+          active={section === "all"}
+          onClick={() => switchSection("all")}
+          count={sectionCounts.all}
+        >
+          Все
+        </SectionButton>
         <SectionButton
           active={section === "cosmetics"}
           onClick={() => switchSection("cosmetics")}
@@ -252,13 +259,6 @@ export function Storefront({
           count={sectionCounts.vitamins}
         >
           Витамины и БАДы
-        </SectionButton>
-        <SectionButton
-          active={section === "all"}
-          onClick={() => switchSection("all")}
-          count={sectionCounts.all}
-        >
-          Все
         </SectionButton>
       </div>
 

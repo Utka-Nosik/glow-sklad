@@ -69,7 +69,7 @@ async function LiveStoreStatsAndBrands() {
         </div>
         <div>
           <div className="font-serif text-3xl font-semibold text-ink sm:text-4xl">Адем 3</div>
-          <div className="mt-1 text-xs text-muted sm:text-sm">сектор F2, бутик 777</div>
+          <div className="mt-1 text-xs text-muted sm:text-sm">сектор F2, бутик 888А</div>
         </div>
       </section>
 
