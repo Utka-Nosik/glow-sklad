@@ -110,7 +110,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "В заказе нет корректных позиций" }, { status: 400 });
   }
 
-  const comment = cleanField(body.comment, 300);
+  const comment = cleanField(body.comment, 200);
 
   try {
     const draft = await createPalomaDraftOrder({

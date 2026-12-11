@@ -35,6 +35,7 @@ type SentInfo = {
 };
 
 const POPULAR_CITIES = ["Астана", "Шымкент", "Караганда", "Актобе", "Атырау", "Актау", "Тараз", "Павлодар"];
+const COMMENT_MAX_LENGTH = 200;
 
 /** Принимает сырой ввод/вставку и возвращает до 10 цифр номера после +7 */
 function normalizeKzDigits(raw: string): string {
@@ -538,11 +539,19 @@ export default function CheckoutPage() {
 
           <Section title="Комментарий">
             <textarea
-              className="input min-h-24"
+              className="input min-h-24 resize-none"
+              rows={3}
+              maxLength={COMMENT_MAX_LENGTH}
               placeholder="Пожелания к заказу, времени доставки или упаковке"
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
+              onChange={(e) => setComment(e.target.value.slice(0, COMMENT_MAX_LENGTH))}
             />
+            <div className="mt-1.5 flex items-center justify-between text-xs text-muted">
+              <span>Необязательно</span>
+              <span className={comment.length >= COMMENT_MAX_LENGTH - 20 ? "font-semibold text-berry" : ""}>
+                {comment.length} / {COMMENT_MAX_LENGTH}
+              </span>
+            </div>
           </Section>
         </div>
 
