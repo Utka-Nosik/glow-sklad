@@ -12,8 +12,15 @@ export const site = {
   currency: "₸",
   // Минимальная сумма для оптовых цен
   wholesaleMin: 30000,
+  // Комиссия банка (Kaspi Pay)
+  bankFeePercent: 0.95,
   mapQuery: "Алматы ТЦ Адем 3",
 };
+
+export const calcBankFee = (subtotal: number) =>
+  subtotal > 0 ? Math.round((subtotal * site.bankFeePercent) / 100) : 0;
+
+export const bankFeeLabel = `Комиссия банка ${String(site.bankFeePercent).replace(".", ",")}%`;
 
 export const whatsappLink = (text?: string) =>
   `https://wa.me/${site.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ""}`;

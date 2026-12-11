@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/lib/products";
-import { site } from "@/lib/config";
+import { calcBankFee, site } from "@/lib/config";
 
 export type CartItem = {
   productId: string;
@@ -22,6 +22,11 @@ type CartContextValue = {
   wholesaleTotal: number;
   hasWholesaleDiscount: boolean;
   isWholesale: boolean;
+  /** Сумма товаров без комиссии банка */
+  subtotal: number;
+  /** Комиссия банка (0,95%) */
+  bankFee: number;
+  /** Итого к оплате (товары + комиссия банка) */
   total: number;
   toWholesale: number;
   getQty: (productId: string, shade?: string) => number;
@@ -232,6 +237,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       resolved.find((i) => sameLine(i, productId, shade))?.qty ?? 0;
     const isFavorite = (productId: string) => favorites.includes(productId);
 
+    const subtotal = isWholesale ? wholesaleTotal : retailTotal;
+    const bankFee = calcBankFee(subtotal);
+    const total = subtotal + bankFee;
+
     return {
       items,
       lines,
@@ -240,7 +249,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       wholesaleTotal,
       hasWholesaleDiscount,
       isWholesale,
-      total: isWholesale ? wholesaleTotal : retailTotal,
+      subtotal,
+      bankFee,
+      total,
       toWholesale: Math.max(0, site.wholesaleMin - wholesaleTotal),
       getQty,
       add,

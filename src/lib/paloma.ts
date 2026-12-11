@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { site } from "./config";
+import { bankFeeLabel, calcBankFee, formatPrice, site } from "./config";
 import {
   STUDIO_MEDIA_BY_PALOMA_ID,
   type CategoryId,
@@ -692,6 +692,8 @@ export type DraftOrderResult = {
   orderNumber: string;
   conducted: false;
   isWholesale: boolean;
+  subtotal: number;
+  bankFee: number;
   total: number;
   pricedLines: Array<{
     itemId: string;
@@ -742,7 +744,9 @@ export async function createPalomaDraftOrder(input: DraftOrderInput): Promise<Dr
     };
   });
 
-  const total = pricedLines.reduce((s, l) => s + l.lineTotal, 0);
+  const subtotal = pricedLines.reduce((s, l) => s + l.lineTotal, 0);
+  const bankFee = calcBankFee(subtotal);
+  const total = subtotal + bankFee;
 
   // Собираем строки документа для Paloma365 (группируем по item_id)
   const docLinesMap = new Map<string, { item_id: string; qty: number; price: number }>();
@@ -776,6 +780,7 @@ export async function createPalomaDraftOrder(input: DraftOrderInput): Promise<Dr
     d?.postalCode ? `Индекс: ${d.postalCode}` : "",
     d?.address || input.address ? `Адрес: ${d?.address || input.address}` : "",
     `Оплата: ${input.paymentLabel}`,
+    `Товары: ${formatPrice(subtotal)} | ${bankFeeLabel}: ${formatPrice(bankFee)} | К оплате: ${formatPrice(total)}`,
     isWholesale ? "Прайс: оптовый" : "Прайс: розничный",
     input.comment ? `Комментарий: ${input.comment}` : "",
   ].filter(Boolean);
@@ -812,6 +817,8 @@ export async function createPalomaDraftOrder(input: DraftOrderInput): Promise<Dr
     orderNumber: String(doc.number || doc.id),
     conducted: false,
     isWholesale,
+    subtotal,
+    bankFee,
     total,
     pricedLines,
   };

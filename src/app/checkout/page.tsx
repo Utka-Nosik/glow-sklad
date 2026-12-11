@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { WhatsAppIcon } from "@/components/Icons";
-import { formatPrice, site } from "@/lib/config";
+import { bankFeeLabel, formatPrice, site } from "@/lib/config";
 import {
   deliveryCarriers,
   deliveryLabels,
@@ -55,7 +55,7 @@ function formatKzLocal(digits: string): string {
 }
 
 export default function CheckoutPage() {
-  const { lines, ready, total, isWholesale, clear, closeDrawer } = useCart();
+  const { lines, count, ready, subtotal, bankFee, total, isWholesale, clear, closeDrawer } = useCart();
   const [name, setName] = useState("");
   const [phoneDigits, setPhoneDigits] = useState("");
   const [delivery, setDelivery] = useState<DeliveryMethod>("courier");
@@ -564,10 +564,20 @@ export default function CheckoutPage() {
               </li>
             ))}
           </ul>
-          <div className="border-t border-powder pt-3 text-xs text-muted">
+          <div className="space-y-1.5 border-t border-powder pt-3 text-sm">
+            <div className="flex justify-between text-muted">
+              <span>Товары, {count} шт</span>
+              <span className="font-medium text-ink">{formatPrice(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-muted">
+              <span>{bankFeeLabel}</span>
+              <span className="font-medium text-ink">{formatPrice(bankFee)}</span>
+            </div>
+          </div>
+          <div className="text-xs text-muted">
             Способ отправки: <b className="text-ink">{deliveryLabels[delivery]}</b> · доставка рассчитывается по тарифу перевозчика
           </div>
-          <div className="flex items-end justify-between">
+          <div className="flex items-end justify-between border-t border-powder pt-3">
             <span className="font-semibold">Итого</span>
             <span className="text-2xl font-bold">{formatPrice(total)}</span>
           </div>

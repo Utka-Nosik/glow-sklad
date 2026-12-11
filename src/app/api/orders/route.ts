@@ -133,6 +133,8 @@ export async function POST(req: Request) {
       payment,
       comment,
       isWholesale: draft.isWholesale,
+      subtotal: draft.subtotal,
+      bankFee: draft.bankFee,
       total: draft.total,
       lines: draft.pricedLines.map((l) => ({
         name: l.name,
@@ -149,6 +151,8 @@ export async function POST(req: Request) {
         orderNumber: draft.orderNumber,
         documentId: draft.documentId,
         conducted: false,
+        subtotal: draft.subtotal,
+        bankFee: draft.bankFee,
         total: draft.total,
         isWholesale: draft.isWholesale,
         redirectUrl: whatsappLink(whatsappText),

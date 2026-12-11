@@ -3,7 +3,7 @@
 // «Реализация товаров» в Paloma365 (остатки НЕ списываются до подтверждения менеджером),
 // а затем возвращается ссылка в WhatsApp с номером заказа из Paloma365.
 
-import { formatPrice, site } from "./config";
+import { bankFeeLabel, calcBankFee, formatPrice, site } from "./config";
 
 export type DeliveryMethod = "kamaz" | "rail" | "avia" | "kazpost" | "courier" | "pickup";
 export type PaymentMethod = "kaspi-transfer" | "kaspi-qr";
@@ -60,6 +60,8 @@ export type Order = {
   comment?: string;
   lines: OrderLine[];
   isWholesale: boolean;
+  subtotal?: number;
+  bankFee?: number;
   total: number;
 };
 
@@ -92,6 +94,10 @@ export function orderToText(order: Order) {
   const orderTitle = order.orderNumber ? `*Заказ №${order.orderNumber}*` : `*Новый заказ*`;
   const d = order.deliveryDetails;
   const address = d?.address || order.address;
+  const subtotal = order.subtotal ?? order.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+  const bankFee = order.bankFee ?? calcBankFee(subtotal);
+  const totalWithFee = order.subtotal !== undefined ? order.total : subtotal + bankFee;
+  const totalQty = order.lines.reduce((s, l) => s + l.qty, 0);
 
   const lines: string[] = [
     `Здравствуйте! Оформил(а) заказ на сайте *${site.name}*.`,
@@ -100,7 +106,9 @@ export function orderToText(order: Order) {
     "--------------------",
     ...rows,
     "--------------------",
-    `*Итого:* *${formatPrice(order.total)}* (${order.isWholesale ? "оптовые цены" : "розничные цены"})`,
+    `Товары (${totalQty} шт): ${formatPrice(subtotal)}`,
+    `${bankFeeLabel}: ${formatPrice(bankFee)}`,
+    `*Итого к оплате:* *${formatPrice(totalWithFee)}*`,
     "",
     `*Имя:* ${order.customer.name}`,
     `*Телефон:* ${order.customer.phone}`,

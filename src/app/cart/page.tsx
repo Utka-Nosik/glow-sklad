@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { ProductVisual } from "@/components/ProductVisual";
-import { formatPrice, site } from "@/lib/config";
+import { bankFeeLabel, formatPrice, site } from "@/lib/config";
 
 export default function CartPage() {
   const {
     lines,
+    count,
     ready,
+    subtotal,
+    bankFee,
     total,
     retailTotal,
     hasWholesaleDiscount,
@@ -164,15 +167,21 @@ export default function CartPage() {
 
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted">Товары</span>
-              <span className={isWholesale && retailTotal > total ? "text-muted line-through" : ""}>{formatPrice(retailTotal)}</span>
+              <span className="text-muted">Товары, {count} шт</span>
+              <span className={isWholesale && retailTotal > subtotal ? "text-muted line-through" : "font-medium"}>
+                {formatPrice(retailTotal)}
+              </span>
             </div>
-            {isWholesale && retailTotal > total && (
+            {isWholesale && retailTotal > subtotal && (
               <div className="flex justify-between text-berry">
                 <span>Экономия по опту</span>
-                <span className="font-semibold">−{formatPrice(retailTotal - total)}</span>
+                <span className="font-semibold">−{formatPrice(retailTotal - subtotal)}</span>
               </div>
             )}
+            <div className="flex justify-between">
+              <span className="text-muted">{bankFeeLabel}</span>
+              <span className="font-medium">{formatPrice(bankFee)}</span>
+            </div>
           </div>
           <div className="flex items-end justify-between border-t border-powder pt-4">
             <span className="font-semibold">Итого</span>

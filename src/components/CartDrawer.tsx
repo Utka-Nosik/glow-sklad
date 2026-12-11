@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useCart } from "./CartProvider";
 import { ProductVisual } from "./ProductVisual";
-import { formatPrice, site } from "@/lib/config";
+import { formatPrice, bankFeeLabel, site } from "@/lib/config";
 
 export function DesktopFloatingCart() {
   const { count, total, drawerOpen, openDrawer, ready } = useCart();
@@ -47,6 +47,8 @@ export function CartDrawer() {
   const {
     lines,
     count,
+    subtotal,
+    bankFee,
     total,
     retailTotal,
     wholesaleTotal,
@@ -206,14 +208,24 @@ export function CartDrawer() {
               </div>
 
               <div className="border-t border-powder/60 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-5">
-                {isWholesale && retailTotal > total && (
-                  <div className="mb-2 flex justify-between text-xs text-berry">
-                    <span>Выгода по опту</span>
-                    <span className="font-semibold">−{formatPrice(retailTotal - total)}</span>
+                <div className="mb-2.5 space-y-1 text-xs">
+                  <div className="flex justify-between text-muted">
+                    <span>Товары, {safeCount} шт</span>
+                    <span className="font-medium text-ink">{formatPrice(subtotal)}</span>
                   </div>
-                )}
-                <div className="mb-3.5 flex items-baseline justify-between">
-                  <span className="text-sm text-muted">Итого</span>
+                  {isWholesale && retailTotal > subtotal && (
+                    <div className="flex justify-between text-berry">
+                      <span>Выгода по опту</span>
+                      <span className="font-semibold">−{formatPrice(retailTotal - subtotal)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-muted">
+                    <span>{bankFeeLabel}</span>
+                    <span className="font-medium text-ink">{formatPrice(bankFee)}</span>
+                  </div>
+                </div>
+                <div className="mb-3.5 flex items-baseline justify-between border-t border-powder/50 pt-2.5">
+                  <span className="text-sm font-semibold">Итого</span>
                   <span className="text-2xl font-bold">{formatPrice(total)}</span>
                 </div>
                 <Link href="/checkout" onClick={closeDrawer} className="btn btn-primary min-h-12 w-full py-3.5 text-sm">
