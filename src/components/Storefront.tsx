@@ -2,11 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { categories, type Product } from "@/lib/products";
+import {
+  categories,
+  cosmeticCategories,
+  supplementCategories,
+  type Product,
+  type StoreSection,
+} from "@/lib/products";
 import { formatPrice, site } from "@/lib/config";
 import { ProductCard } from "./ProductCard";
 import { useCart } from "./CartProvider";
 
+type SectionTab = StoreSection | "all";
 type Sort = "popular" | "cheap" | "expensive";
 const PAGE_SIZE = 24;
 
@@ -17,21 +24,47 @@ const PRICE_PRESETS: Array<{ label: string; min: string; max: string }> = [
   { label: "От 10 000 ₸", min: "10000", max: "" },
 ];
 
+function resolveInitialSection(
+  products: Product[],
+  initialSection: string,
+  initialCategory: string,
+  initialBrand: string,
+): SectionTab {
+  if (initialSection === "cosmetics" || initialSection === "vitamins" || initialSection === "all") {
+    return initialSection;
+  }
+  if (initialCategory === "vitamins") return "vitamins";
+  if (initialCategory) return "cosmetics";
+  if (initialBrand) {
+    const hasCosm = products.some((p) => p.brand === initialBrand && p.section === "cosmetics");
+    const hasVit = products.some((p) => p.brand === initialBrand && p.section === "vitamins");
+    if (hasVit && !hasCosm) return "vitamins";
+    if (hasVit && hasCosm) return "all";
+    return "cosmetics";
+  }
+  return "cosmetics";
+}
+
 export function Storefront({
   products,
-  brands,
+  initialSection = "",
   initialCategory = "",
   initialBrand = "",
   initialQuery = "",
 }: {
   products: Product[];
-  brands: string[];
+  brands?: string[];
+  initialSection?: string;
   initialCategory?: string;
   initialBrand?: string;
   initialQuery?: string;
 }) {
   const { registerProducts } = useCart();
-  const [category, setCategory] = useState(initialCategory);
+  const [section, setSection] = useState<SectionTab>(() =>
+    resolveInitialSection(products, initialSection, initialCategory, initialBrand),
+  );
+  const [category, setCategory] = useState(initialCategory === "vitamins" ? "" : initialCategory);
+  const [subVit, setSubVit] = useState("");
   const [brand, setBrand] = useState(initialBrand);
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [minPrice, setMinPrice] = useState("");
@@ -45,19 +78,43 @@ export function Storefront({
     registerProducts(products);
   }, [products, registerProducts]);
 
-  // Счётчики по категориям
-  const categoryCounts = useMemo(() => {
-    const map = new Map<string, number>();
+  // Общие счётчики разделов
+  const sectionCounts = useMemo(() => {
+    let cosmetics = 0;
+    let vitamins = 0;
     for (const p of products) {
-      map.set(p.category, (map.get(p.category) ?? 0) + 1);
+      if (p.section === "vitamins") vitamins++;
+      else cosmetics++;
     }
-    return map;
+    return { cosmetics, vitamins, all: products.length };
   }, [products]);
 
-  // Топ-10 брендов по количеству товаров в наличии (для быстрого выбора в 1 клик)
+  // Товары выбранного раздела (до подкатегорий/поиска/фильтров)
+  const sectionProducts = useMemo(() => {
+    if (section === "all") return products;
+    return products.filter((p) => p.section === section);
+  }, [products, section]);
+
+  // Счётчики подкатегорий для текущего раздела
+  const subCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of sectionProducts) {
+      const key = section === "vitamins" ? (p.supplementCategory ?? "other") : p.category;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [sectionProducts, section]);
+
+  // Бренды текущего раздела
+  const sectionBrands = useMemo(
+    () => Array.from(new Set(sectionProducts.map((p) => p.brand))).sort((a, b) => a.localeCompare(b, "ru")),
+    [sectionProducts],
+  );
+
+  // Топ-10 брендов в наличии для текущего раздела
   const topBrands = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const p of products) {
+    for (const p of sectionProducts) {
       if (!p.inStock || p.brand === "GLOW SKLAD" || p.brand === "БАДЫ") continue;
       counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
     }
@@ -65,11 +122,11 @@ export function Storefront({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
       .map(([name]) => name);
-  }, [products]);
+  }, [sectionProducts]);
 
-  const totalInStockAll = useMemo(
-    () => products.reduce((acc, p) => acc + (p.inStock ? 1 : 0), 0),
-    [products],
+  const sectionInStockCount = useMemo(
+    () => sectionProducts.reduce((acc, p) => acc + (p.inStock ? 1 : 0), 0),
+    [sectionProducts],
   );
 
   const minVal = minPrice.trim() ? Number(minPrice) : null;
@@ -77,8 +134,12 @@ export function Storefront({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = products.filter((p) => {
-      if (category && p.category !== category) return false;
+    const list = sectionProducts.filter((p) => {
+      if (section === "vitamins") {
+        if (subVit && (p.supplementCategory ?? "other") !== subVit) return false;
+      } else {
+        if (category && p.category !== category) return false;
+      }
       if (brand && p.brand !== brand) return false;
       if (onlyInStock && !p.inStock) return false;
       if (minVal !== null && Number.isFinite(minVal) && p.price < minVal) return false;
@@ -95,7 +156,20 @@ export function Storefront({
       if (sort === "cheap") return a.price - b.price;
       return b.price - a.price;
     });
-  }, [products, category, brand, onlyInStock, minVal, maxVal, query, sort]);
+  }, [sectionProducts, section, category, subVit, brand, onlyInStock, minVal, maxVal, query, sort]);
+
+  // Умная подсказка: если покупатель ищет товар из соседнего раздела (например, "пороро" в косметике)
+  const otherSectionHits = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || section === "all") return null;
+    const other: StoreSection = section === "cosmetics" ? "vitamins" : "cosmetics";
+    const count = products.reduce((acc, p) => {
+      if (p.section !== other) return acc;
+      if (`${p.name} ${p.brand} ${p.barcode ?? ""}`.toLowerCase().includes(q)) return acc + 1;
+      return acc;
+    }, 0);
+    return count > 0 ? { section: other, count } : null;
+  }, [products, query, section]);
 
   const inStockFilteredCount = useMemo(
     () => filtered.reduce((acc, p) => acc + (p.inStock ? 1 : 0), 0),
@@ -107,7 +181,16 @@ export function Storefront({
 
   const hasPriceFilter = Boolean(minPrice.trim() || maxPrice.trim());
   const activeFiltersCount = Number(Boolean(brand)) + Number(onlyInStock) + Number(hasPriceFilter);
-  const hasAnyFilter = Boolean(category || brand || onlyInStock || hasPriceFilter || query);
+  const hasAnyFilter = Boolean(category || subVit || brand || onlyInStock || hasPriceFilter || query);
+
+  const switchSection = (next: SectionTab) => {
+    if (next === section) return;
+    setSection(next);
+    setCategory("");
+    setSubVit("");
+    setBrand("");
+    setVisibleCount(PAGE_SIZE);
+  };
 
   const resetFiltersOnly = () => {
     setBrand("");
@@ -119,6 +202,7 @@ export function Storefront({
 
   const resetAll = () => {
     setCategory("");
+    setSubVit("");
     setQuery("");
     resetFiltersOnly();
   };
@@ -137,8 +221,47 @@ export function Storefront({
     return "";
   };
 
+  const activeCategoryPills =
+    section === "vitamins" ? supplementCategories : section === "cosmetics" ? cosmeticCategories : categories;
+
+  const activeSub = section === "vitamins" ? subVit : category;
+  const setActiveSub = (id: string) => {
+    if (section === "vitamins") setSubVit(id);
+    else setCategory(id);
+    setVisibleCount(PAGE_SIZE);
+  };
+
   return (
-    <div className="mx-auto max-w-7xl px-3 pb-28 pt-3 sm:px-4 sm:pb-24 sm:pt-6">
+    <div className="mx-auto max-w-7xl px-3 pb-28 pt-3 sm:px-4 sm:pb-24 sm:pt-5">
+      {/* Главный переключатель разделов: Косметика | Витамины и БАДы | Все */}
+      <div
+        role="tablist"
+        aria-label="Разделы каталога"
+        className="mb-3 grid grid-cols-[1.15fr_1.35fr_0.75fr] gap-1 rounded-2xl border border-powder/80 bg-white p-1 shadow-2xs sm:mb-4 sm:inline-flex sm:w-auto sm:gap-1.5"
+      >
+        <SectionButton
+          active={section === "cosmetics"}
+          onClick={() => switchSection("cosmetics")}
+          count={sectionCounts.cosmetics}
+        >
+          Косметика
+        </SectionButton>
+        <SectionButton
+          active={section === "vitamins"}
+          onClick={() => switchSection("vitamins")}
+          count={sectionCounts.vitamins}
+        >
+          Витамины и БАДы
+        </SectionButton>
+        <SectionButton
+          active={section === "all"}
+          onClick={() => switchSection("all")}
+          count={sectionCounts.all}
+        >
+          Все
+        </SectionButton>
+      </div>
+
       {/* Поиск + фильтры + сортировка */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -161,7 +284,13 @@ export function Storefront({
               setQuery(e.target.value);
               setVisibleCount(PAGE_SIZE);
             }}
-            placeholder="Найти товар, бренд или штрихкод…"
+            placeholder={
+              section === "vitamins"
+                ? "Найти витамины, коллаген или БАД…"
+                : section === "cosmetics"
+                  ? "Найти косметику, бренд или штрихкод…"
+                  : "Найти товар, бренд или штрихкод…"
+            }
             className="w-full rounded-xl border border-powder/80 bg-white py-2.5 pl-10 pr-4 text-base outline-none transition focus:border-berry sm:text-sm"
           />
         </div>
@@ -198,36 +327,23 @@ export function Storefront({
         </div>
       </div>
 
-      {/* Категории */}
+      {/* Подкатегории текущего раздела */}
       <div className="no-scrollbar -mx-3 mt-3 flex items-center gap-1.5 overflow-x-auto px-3 py-1 sm:mx-0 sm:gap-2 sm:px-0 md:flex-wrap">
-        <Pill
-          active={!category}
-          onClick={() => {
-            setCategory("");
-            setVisibleCount(PAGE_SIZE);
-          }}
-        >
-          Все <span className="opacity-65">{products.length}</span>
+        <Pill active={!activeSub} onClick={() => setActiveSub("")}>
+          Все <span className="opacity-65">{sectionProducts.length}</span>
         </Pill>
-        {categories.map((c) => {
-          const n = categoryCounts.get(c.id) ?? 0;
+        {activeCategoryPills.map((c) => {
+          const n = subCounts.get(c.id) ?? 0;
           if (n === 0) return null;
           return (
-            <Pill
-              key={c.id}
-              active={category === c.id}
-              onClick={() => {
-                setCategory(c.id);
-                setVisibleCount(PAGE_SIZE);
-              }}
-            >
+            <Pill key={c.id} active={activeSub === c.id} onClick={() => setActiveSub(c.id)}>
               {c.name} <span className="opacity-65">{n}</span>
             </Pill>
           );
         })}
       </div>
 
-      {/* Полноценная панель фильтров: Наличие, Цена (От/До + пресеты), Бренды (Топ чипы + список) */}
+      {/* Панель фильтров */}
       {showFilters && (
         <>
           <div className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-[2px] sm:hidden" onClick={() => setShowFilters(false)} />
@@ -245,7 +361,6 @@ export function Storefront({
             </div>
 
             <div className="grid gap-5 md:grid-cols-[auto_1fr_1.3fr]">
-              {/* Блок 1: Наличие */}
               <div>
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Наличие</div>
                 <div className="inline-flex w-full rounded-xl bg-cream p-1 ring-1 ring-powder/70 sm:w-auto">
@@ -259,7 +374,7 @@ export function Storefront({
                       !onlyInStock ? "bg-white text-ink shadow-xs" : "text-muted hover:text-ink"
                     }`}
                   >
-                    Все ({products.length})
+                    Все ({sectionProducts.length})
                   </button>
                   <button
                     type="button"
@@ -271,12 +386,11 @@ export function Storefront({
                       onlyInStock ? "bg-berry text-white shadow-xs" : "text-muted hover:text-ink"
                     }`}
                   >
-                    В наличии ({totalInStockAll})
+                    В наличии ({sectionInStockCount})
                   </button>
                 </div>
               </div>
 
-              {/* Блок 2: Цена */}
               <div>
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Цена, ₸</div>
                 <div className="grid grid-cols-2 gap-2">
@@ -328,7 +442,6 @@ export function Storefront({
                 </div>
               </div>
 
-              {/* Блок 3: Бренд */}
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Бренд</span>
@@ -351,8 +464,8 @@ export function Storefront({
                   aria-label="Бренд"
                   className="w-full rounded-xl border border-powder/80 bg-cream px-3 py-2 text-base outline-none transition focus:border-berry focus:bg-white sm:text-sm"
                 >
-                  <option value="">Все бренды ({brands.length})</option>
-                  {brands.map((b) => (
+                  <option value="">Все бренды ({sectionBrands.length})</option>
+                  {sectionBrands.map((b) => (
                     <option key={b} value={b}>
                       {b}
                     </option>
@@ -393,15 +506,11 @@ export function Storefront({
         </>
       )}
 
-      {/* Активные чипы выбранных фильтров — видны даже когда панель свернута */}
+      {/* Активные чипы выбранных фильтров */}
       {activeFiltersCount > 0 && (
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          {onlyInStock && (
-            <FilterChip onRemove={() => setOnlyInStock(false)}>Только в наличии</FilterChip>
-          )}
-          {brand && (
-            <FilterChip onRemove={() => setBrand("")}>Бренд: {brand}</FilterChip>
-          )}
+          {onlyInStock && <FilterChip onRemove={() => setOnlyInStock(false)}>Только в наличии</FilterChip>}
+          {brand && <FilterChip onRemove={() => setBrand("")}>Бренд: {brand}</FilterChip>}
           {hasPriceFilter && (
             <FilterChip
               onRemove={() => {
@@ -412,17 +521,30 @@ export function Storefront({
               Цена: {formatPriceChip()}
             </FilterChip>
           )}
-          <button
-            type="button"
-            onClick={resetFiltersOnly}
-            className="ml-1 text-xs font-medium text-muted hover:text-berry"
-          >
+          <button type="button" onClick={resetFiltersOnly} className="ml-1 text-xs font-medium text-muted hover:text-berry">
             Очистить всё
           </button>
         </div>
       )}
 
-      {/* Компактная строка статуса и опта */}
+      {/* Умная подсказка о совпадениях в соседнем разделе при поиске */}
+      {otherSectionHits && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-berry/25 bg-berry/5 px-3.5 py-2.5 text-xs sm:text-sm">
+          <span className="text-ink">
+            В разделе <b>«{otherSectionHits.section === "vitamins" ? "Витамины и БАДы" : "Косметика"}»</b> найдено{" "}
+            <b>{otherSectionHits.count}</b> товаров по этому запросу
+          </span>
+          <button
+            type="button"
+            onClick={() => switchSection(otherSectionHits.section)}
+            className="font-semibold text-berry hover:underline"
+          >
+            Перейти →
+          </button>
+        </div>
+      )}
+
+      {/* Строка статуса и опта */}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted sm:mt-3.5">
         <span className="truncate">
           Товаров: <b className="text-ink">{filtered.length}</b> · в наличии {inStockFilteredCount}
@@ -459,15 +581,61 @@ export function Storefront({
       ) : (
         <div className="mt-6 rounded-2xl bg-white p-10 text-center">
           <p className="font-semibold">Ничего не найдено</p>
-          <p className="mt-1 text-sm text-muted">Попробуйте другой запрос или сбросьте фильтры</p>
-          {hasAnyFilter && (
-            <button type="button" onClick={resetAll} className="btn btn-primary mt-4 px-5 py-2.5 text-sm">
-              Показать все товары
-            </button>
-          )}
+          <p className="mt-1 text-sm text-muted">Попробуйте другой запрос, сбросьте фильтры или откройте другой раздел</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+            {otherSectionHits && (
+              <button
+                type="button"
+                onClick={() => switchSection(otherSectionHits.section)}
+                className="btn btn-primary px-5 py-2.5 text-sm"
+              >
+                Смотреть в «{otherSectionHits.section === "vitamins" ? "Витамины и БАДы" : "Косметика"}» ({otherSectionHits.count})
+              </button>
+            )}
+            {hasAnyFilter && (
+              <button type="button" onClick={resetAll} className="btn btn-outline px-5 py-2.5 text-sm">
+                Сбросить фильтры
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+function SectionButton({
+  active,
+  onClick,
+  count,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition sm:px-5 sm:text-sm ${
+        active
+          ? "bg-berry text-white shadow-xs"
+          : "text-ink/80 hover:bg-cream hover:text-ink"
+      }`}
+    >
+      <span className="truncate">{children}</span>
+      <span
+        className={`hidden rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:inline-block ${
+          active ? "bg-white/20 text-white" : "bg-sand text-muted"
+        }`}
+      >
+        {count}
+      </span>
+    </button>
   );
 }
 

@@ -1,6 +1,12 @@
 import crypto from "crypto";
 import { site } from "./config";
-import { STUDIO_MEDIA_BY_PALOMA_ID, type CategoryId, type Product } from "./products";
+import {
+  STUDIO_MEDIA_BY_PALOMA_ID,
+  type CategoryId,
+  type Product,
+  type StoreSection,
+  type SupplementCategoryId,
+} from "./products";
 
 const DEFAULT_BASE = "https://connect.paloma365.com/platform/v1";
 const CATALOG_TTL_MS = 60_000; // 60 сек — изменения в Paloma365 подтягиваются на сайт в течение минуты
@@ -301,17 +307,36 @@ function cleanDisplayName(rawName: string): string {
   return name;
 }
 
-function detectCategory(name: string, folderName?: string): CategoryId {
-  const text = `${name} ${folderName ?? ""}`.toLowerCase();
+const COSMETIC_GUARD_RE =
+  /(крем|cream|сыворот|serum|serun|ампул|ampoule|пенк|foam|cleanser|cleansing|тонер|toner|пэд|pad|маск|mask|spf|солнцезащит|sun\b|sunscreen|кушон|cushion|бальзам|balm|lip|шампун|shampoo|гель для|лосьон|lotion|эссенц|essence|патч|patch|мист|mist|скраб|scrub|пилинг|peel|гидрофильн|мицел|тоник|эмульс|emulsion|флюид|масло для|пудр|тинт|тушь|помад|карандаш|румян|спонж|дезодорант|зубн|мыло|мочалк|кондиционер|фиксатор|умыван|для лица|для век|вокруг глаз|для рук|для тела|для волос)/i;
 
-  if (
-    folderName?.toLowerCase() === "бады" ||
-    /(витамин|коллаген|омега|цинк|железо|магний|пробиотик|сироп|женьшень|инозитол|йод|кальций|бад|vitamin|collagen|omega|probiotic|zinc|лютеин|биоти[н]|хлорофилл|мелатонин|капсул|табл|стик)/i.test(
-      text,
-    )
-  ) {
-    return "vitamins";
+const SUPPLEMENT_RE =
+  /(витамин|коллаген|омега|цинк|железо|магний|пробиотик|сироп|женьшень|инозитол|йод|кальций|бад\b|vitamin|collagen|omega|probiotic|zinc|лютеин|биотин|хлорофилл|мелатонин|капсул|табл|желе\b|пороро|pororo|фолиев|фермент|энзим|коэнзим|рыбий жир|д3|d3|b12|lacto|лакто|champ|daewon|ildong|naturalize|nutrid|vitahalo|bb lab)/i;
+
+function detectSection(name: string, folderName?: string): StoreSection {
+  if (folderName?.trim().toLowerCase() === "бады") return "vitamins";
+  if (!COSMETIC_GUARD_RE.test(name) && SUPPLEMENT_RE.test(name)) return "vitamins";
+  return "cosmetics";
+}
+
+function detectSupplementCategory(name: string): SupplementCategoryId {
+  const t = name.toLowerCase();
+  if (/(коллаген|collagen|эластин)/i.test(t)) return "collagen";
+  if (/(детск|пороро|pororo|kids|кидс|тентен|tenten|бэби|baby|champ|daewon)/i.test(t)) return "kids";
+  if (/(омега|omega|желез|iron|магн|magnes|цинк|zinc|кальц|calc|йод|iod|инозитол|inositol|селен|медь|минерал|фолиев)/i.test(t)) {
+    return "minerals";
   }
+  if (/(пробиотик|probiotic|лакто|lacto|женьшен|ginseng|сироп|иммун|фермент|энзим|хлорофилл)/i.test(t)) {
+    return "immunity";
+  }
+  if (/(витамин|vitamin|мультивитамин|multi|d3|д3|b12|биотин|лютеин|коэнзим)/i.test(t)) return "vitamins";
+  return "other";
+}
+
+function detectCategory(name: string, section: StoreSection, folderName?: string): CategoryId {
+  if (section === "vitamins") return "vitamins";
+
+  const text = `${name} ${folderName ?? ""}`.toLowerCase();
 
   if (
     /(шампун|кондиционер|для волос|hair|shampoo|дезодорант|deo|для рук|hand cream|для тела|body|гель для душа|зубн|паста зуб|мыло|мочалк|скраб для тела)/i.test(
@@ -341,7 +366,7 @@ function detectCategory(name: string, folderName?: string): CategoryId {
     return "toners";
   }
 
-  if (/(сыворот|serum|ампул|ampoule|бустер|booster|shot|концентрат|капсулы для лица)/i.test(text)) {
+  if (/(сыворот|serum|serun|ампул|ampoule|бустер|booster|shot|концентрат|капсулы для лица)/i.test(text)) {
     return "serums";
   }
 
@@ -350,7 +375,7 @@ function detectCategory(name: string, folderName?: string): CategoryId {
   }
 
   if (
-    /(крем|cream|маск|mask|патч|patch|spf|солнцезащит|sun\s|sunscreen|лосьон|lotion|эмульси|emulsion|бальзам|balm|гель для лица|флюид|мазь)/i.test(
+    /(крем|cream|маск|mask|патч|patch|spf|солнцезащит|sun\s|sunscreen|лосьон|lotion|эмульси|emulsion|бальзам|balm|гель для лица|флюид|мазь|стик)/i.test(
       text,
     )
   ) {
@@ -466,7 +491,9 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
     const brand = extractBrand(it.name, folderName, canonicalBrands);
     const displayName = cleanDisplayName(it.name);
     const volume = extractVolume(it.name);
-    const category = detectCategory(it.name, folderName);
+    const section = detectSection(it.name, folderName);
+    const category = detectCategory(it.name, section, folderName);
+    const supplementCategory = section === "vitamins" ? detectSupplementCategory(it.name) : undefined;
     const studio = STUDIO_MEDIA_BY_PALOMA_ID[it.id];
 
     // Приоритет: живое фото из Paloma365 -> локальное студийное фото -> аккуратная заглушка
@@ -484,7 +511,9 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
       slug: buildSlug(it.id, it.name),
       name: displayName,
       brand,
+      section,
       category,
+      supplementCategory,
       volume,
       price,
       wholesalePrice,

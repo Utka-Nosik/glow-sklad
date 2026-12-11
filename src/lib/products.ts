@@ -1,6 +1,8 @@
 // Типы каталога GLOW SKLAD + fallback-данные на случай временной недоступности Paloma365.
 // В рабочем режиме все товары, цены и остатки приходят напрямую из Paloma365 (src/lib/paloma.ts).
 
+export type StoreSection = "cosmetics" | "vitamins";
+
 export type CategoryId =
   | "cleansing"
   | "toners"
@@ -11,8 +13,21 @@ export type CategoryId =
   | "body"
   | "gifts";
 
+export type SupplementCategoryId =
+  | "collagen"
+  | "kids"
+  | "vitamins"
+  | "minerals"
+  | "immunity"
+  | "other";
+
 export type Category = {
   id: CategoryId;
+  name: string;
+};
+
+export type SupplementCategory = {
+  id: SupplementCategoryId;
   name: string;
 };
 
@@ -24,7 +39,11 @@ export type Product = {
   palomaId: string;
   name: string;
   brand: string;
+  /** Главный раздел каталога: косметика или витамины/БАДы */
+  section: StoreSection;
   category: CategoryId;
+  /** Подкатегория для раздела «Витамины и БАДы» */
+  supplementCategory?: SupplementCategoryId;
   volume?: string;
   /** Розничная цена (₸) */
   price: number;
@@ -51,12 +70,24 @@ export const categories: Category[] = [
   { id: "serums", name: "Сыворотки" },
   { id: "creams", name: "Кремы и маски" },
   { id: "makeup", name: "Декоративная" },
-  { id: "vitamins", name: "Витамины и БАДы" },
   { id: "body", name: "Волосы и тело" },
   { id: "gifts", name: "Наборы и разное" },
+  { id: "vitamins", name: "Витамины и БАДы" },
+];
+
+export const cosmeticCategories: Category[] = categories.filter((c) => c.id !== "vitamins");
+
+export const supplementCategories: SupplementCategory[] = [
+  { id: "collagen", name: "Коллаген" },
+  { id: "vitamins", name: "Витамины" },
+  { id: "kids", name: "Детские" },
+  { id: "minerals", name: "Омега и минералы" },
+  { id: "immunity", name: "Пробиотики и иммунитет" },
+  { id: "other", name: "Другие БАДы" },
 ];
 
 export const getCategory = (id: string) => categories.find((c) => c.id === id);
+export const getSupplementCategory = (id?: string) => supplementCategories.find((c) => c.id === id);
 
 /**
  * Студийные фото и расширенные описания для популярных позиций (по palomaId).

@@ -30,17 +30,27 @@ async function ProductContent({ params }: { params: PageProps<"/product/[slug]">
   const category = getCategory(product.category);
   const showWholesale = Boolean(product.hasWholesalePrice && product.wholesalePrice < product.price);
   const related = catalog.products
-    .filter((p) => p.id !== product.id && p.inStock && (p.brand === product.brand || p.category === product.category))
+    .filter(
+      (p) =>
+        p.id !== product.id &&
+        p.inStock &&
+        p.section === product.section &&
+        (p.brand === product.brand || p.category === product.category),
+    )
     .slice(0, 4);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-6 md:py-10">
       <nav className="mb-6 text-sm text-muted">
-        <Link href="/" className="hover:text-berry">← Все товары</Link>
-        {category && (
+        <Link href={`/?section=${product.section}`} className="hover:text-berry">
+          ← {product.section === "vitamins" ? "Витамины и БАДы" : "Косметика"}
+        </Link>
+        {category && product.section === "cosmetics" && (
           <>
             {" / "}
-            <Link href={`/?category=${category.id}`} className="hover:text-berry">{category.name}</Link>
+            <Link href={`/?section=cosmetics&category=${category.id}`} className="hover:text-berry">
+              {category.name}
+            </Link>
           </>
         )}
       </nav>

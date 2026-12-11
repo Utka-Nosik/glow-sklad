@@ -33,9 +33,10 @@ async function CatalogWithParams({ searchParams }: { searchParams: PageProps<"/c
 
   return (
     <Storefront
-      key={`${first(sp.category)}|${first(sp.brand)}|${first(sp.q)}`}
+      key={`${first(sp.section)}|${first(sp.category)}|${first(sp.brand)}|${first(sp.q)}`}
       products={catalog.products}
       brands={catalog.brands}
+      initialSection={first(sp.section)}
       initialCategory={first(sp.category)}
       initialBrand={first(sp.brand)}
       initialQuery={first(sp.q)}
