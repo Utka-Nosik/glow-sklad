@@ -4,13 +4,26 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { WhatsAppIcon } from "@/components/Icons";
-import { formatPrice } from "@/lib/config";
-import { deliveryLabels, paymentLabels, submitOrder, type DeliveryMethod, type PaymentMethod } from "@/lib/orders";
+import { formatPrice, site } from "@/lib/config";
+import {
+  deliveryCarriers,
+  deliveryLabels,
+  deliveryOrder,
+  paymentLabels,
+  submitOrder,
+  type DeliveryDetails,
+  type DeliveryMethod,
+  type PaymentMethod,
+} from "@/lib/orders";
 
 type FieldErrors = {
   name?: string;
   phone?: string;
+  city?: string;
+  carrier?: string;
   address?: string;
+  recipientFio?: string;
+  postalCode?: string;
   general?: string;
 };
 
@@ -20,6 +33,8 @@ type SentInfo = {
   total: number;
   popupBlocked: boolean;
 };
+
+const POPULAR_CITIES = ["Астана", "Шымкент", "Караганда", "Актобе", "Атырау", "Актау", "Тараз", "Павлодар"];
 
 /** Принимает сырой ввод/вставку и возвращает до 10 цифр номера после +7 */
 function normalizeKzDigits(raw: string): string {
@@ -43,8 +58,12 @@ export default function CheckoutPage() {
   const { lines, ready, total, isWholesale, clear, closeDrawer } = useCart();
   const [name, setName] = useState("");
   const [phoneDigits, setPhoneDigits] = useState("");
-  const [delivery, setDelivery] = useState<DeliveryMethod>("almaty");
+  const [delivery, setDelivery] = useState<DeliveryMethod>("courier");
+  const [city, setCity] = useState("");
+  const [carrier, setCarrier] = useState("Яндекс Доставка");
   const [address, setAddress] = useState("");
+  const [recipientFio, setRecipientFio] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [payment, setPayment] = useState<PaymentMethod>("kaspi-transfer");
   const [comment, setComment] = useState("");
   const [sending, setSending] = useState(false);
@@ -53,11 +72,14 @@ export default function CheckoutPage() {
 
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const cityRef = useRef<HTMLInputElement>(null);
+  const carrierRef = useRef<HTMLInputElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
+  const fioRef = useRef<HTMLInputElement>(null);
+  const postalRef = useRef<HTMLInputElement>(null);
 
   if (!ready) return <div className="mx-auto max-w-7xl px-4 py-24 text-center text-muted">Загрузка…</div>;
 
-  // Показываем экран «Спасибо» только пока корзина пуста — если пользователь вернулся и добавил новые товары, открывается форма нового заказа
   if (sent && !lines.length) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
@@ -102,6 +124,24 @@ export default function CheckoutPage() {
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
+  const handleSelectDelivery = (nextMethod: DeliveryMethod) => {
+    setDelivery(nextMethod);
+    const presets = deliveryCarriers[nextMethod];
+    // Подставляем первую популярную службу только для курьера, для ТК даём выбрать или вписать
+    setCarrier(nextMethod === "courier" && presets?.length ? presets[0] : "");
+    setErrors((prev) => ({
+      ...prev,
+      city: undefined,
+      carrier: undefined,
+      address: undefined,
+      recipientFio: undefined,
+      postalCode: undefined,
+    }));
+  };
+
+  const isFreight = delivery === "kamaz" || delivery === "rail" || delivery === "avia";
+  const carriersForMethod = deliveryCarriers[delivery] ?? [];
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: FieldErrors = {};
@@ -114,17 +154,60 @@ export default function CheckoutPage() {
       next.phone = "Введите полностью 10 цифр номера после +7";
     }
 
-    if (delivery !== "pickup" && address.trim().length < 5) {
-      next.address = delivery === "almaty" ? "Укажите улицу и номер дома" : "Укажите город и адрес доставки";
+    if (delivery === "courier") {
+      if (address.trim().length < 5) {
+        next.address = "Укажите улицу, дом и квартиру в Алматы";
+      }
+    } else if (delivery === "kazpost") {
+      if (recipientFio.trim().length < 5) {
+        next.recipientFio = "Укажите полностью ФИО получателя (как в удостоверении)";
+      }
+      if (postalCode.trim().length < 5) {
+        next.postalCode = "Укажите почтовый индекс (например, 010000)";
+      }
+      if (address.trim().length < 5) {
+        next.address = "Укажите город, улицу, дом и квартиру";
+      }
+    } else if (isFreight) {
+      if (city.trim().length < 2) {
+        next.city = "Укажите город получения";
+      }
+      if (carrier.trim().length < 2) {
+        next.carrier = "Выберите организацию из списка или впишите название ТК";
+      }
     }
 
     if (Object.keys(next).length > 0) {
       setErrors(next);
       if (next.name) nameRef.current?.focus();
       else if (next.phone) phoneRef.current?.focus();
+      else if (next.city) cityRef.current?.focus();
+      else if (next.carrier) carrierRef.current?.focus();
+      else if (next.recipientFio) fioRef.current?.focus();
+      else if (next.postalCode) postalRef.current?.focus();
       else if (next.address) addressRef.current?.focus();
       return;
     }
+
+    const deliveryDetails: DeliveryDetails | undefined =
+      delivery === "pickup"
+        ? undefined
+        : delivery === "courier"
+          ? {
+              city: "Алматы",
+              carrier: carrier.trim() || undefined,
+              address: address.trim(),
+            }
+          : delivery === "kazpost"
+            ? {
+                recipientFio: recipientFio.trim(),
+                postalCode: postalCode.trim().toUpperCase(),
+                address: address.trim(),
+              }
+            : {
+                city: city.trim(),
+                carrier: carrier.trim(),
+              };
 
     setErrors({});
     setSending(true);
@@ -132,7 +215,8 @@ export default function CheckoutPage() {
       const res = await submitOrder({
         customer: { name: name.trim(), phone: `+7 ${formatKzLocal(phoneDigits)}` },
         delivery,
-        address: delivery === "pickup" ? undefined : address.trim(),
+        deliveryDetails,
+        address: deliveryDetails?.address,
         payment,
         comment: comment.trim() || undefined,
         isWholesale,
@@ -146,7 +230,6 @@ export default function CheckoutPage() {
           palomaId: l.product.palomaId || l.product.id,
         })),
       });
-      // Очищаем корзину и localStorage ДО перехода в WhatsApp, чтобы браузер гарантированно сохранил пустую корзину
       clear();
       closeDrawer();
       const popup = window.open(res.redirectUrl, "_blank");
@@ -231,39 +314,212 @@ export default function CheckoutPage() {
             </div>
           </Section>
 
-          <Section title="Способ получения">
-            <div className="grid gap-2.5 md:grid-cols-3">
-              {(Object.keys(deliveryLabels) as DeliveryMethod[]).map((d) => (
-                <Option
-                  key={d}
-                  active={delivery === d}
-                  onClick={() => {
-                    setDelivery(d);
-                    clearFieldError("address");
-                  }}
-                >
+          <Section title="Способ отправки">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {deliveryOrder.map((d) => (
+                <Option key={d} active={delivery === d} onClick={() => handleSelectDelivery(d)}>
                   {deliveryLabels[d]}
                 </Option>
               ))}
             </div>
 
-            {delivery === "pickup" ? (
-              <p className="mt-3 text-sm text-muted">Бутик: ТЦ «Адем 3», сектор F2, бутик 777 · Вт–Вс 08:00–19:00.</p>
-            ) : (
-              <div className="mt-3">
-                <input
-                  ref={addressRef}
-                  className={`input ${errors.address ? "input-error" : ""}`}
-                  autoComplete="street-address"
-                  aria-invalid={Boolean(errors.address)}
-                  placeholder={delivery === "almaty" ? "Улица, дом, квартира" : "Город, адрес или отделение"}
-                  value={address}
-                  onChange={(e) => {
-                    setAddress(e.target.value);
-                    clearFieldError("address");
-                  }}
-                />
-                {errors.address && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.address}</p>}
+            {/* Самовывоз */}
+            {delivery === "pickup" && (
+              <div className="mt-4 rounded-2xl bg-cream/80 p-4 text-sm text-muted">
+                <div className="font-semibold text-ink">Самовывоз из бутика GLOW SKLAD</div>
+                <p className="mt-1">
+                  {site.address} · {site.schedule}.
+                </p>
+              </div>
+            )}
+
+            {/* Курьер по городу (Алматы) */}
+            {delivery === "courier" && (
+              <div className="mt-4 space-y-4">
+                <div>
+                  <div className="mb-2 text-xs font-medium text-muted">Курьерская служба (Алматы)</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {carriersForMethod.map((org) => (
+                      <CarrierChip
+                        key={org}
+                        active={carrier === org}
+                        onClick={() => {
+                          setCarrier(org);
+                          clearFieldError("carrier");
+                        }}
+                      >
+                        {org}
+                      </CarrierChip>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-address-courier">
+                    Адрес доставки в Алматы
+                  </label>
+                  <input
+                    id="checkout-address-courier"
+                    ref={addressRef}
+                    className={`input ${errors.address ? "input-error" : ""}`}
+                    autoComplete="street-address"
+                    aria-invalid={Boolean(errors.address)}
+                    placeholder="Улица, дом, квартира, подъезд"
+                    value={address}
+                    onChange={(e) => {
+                      setAddress(e.target.value);
+                      clearFieldError("address");
+                    }}
+                  />
+                  {errors.address && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.address}</p>}
+                </div>
+              </div>
+            )}
+
+            {/* КАМАЗ / ЖД / Авиа — Город + Организации-перевозчики */}
+            {isFreight && (
+              <div className="mt-4 space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-city">
+                    Город получения
+                  </label>
+                  <input
+                    id="checkout-city"
+                    ref={cityRef}
+                    className={`input ${errors.city ? "input-error" : ""}`}
+                    placeholder="Например: Астана, Шымкент, Атырау…"
+                    aria-invalid={Boolean(errors.city)}
+                    value={city}
+                    onChange={(e) => {
+                      setCity(e.target.value);
+                      clearFieldError("city");
+                    }}
+                  />
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {POPULAR_CITIES.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => {
+                          setCity(c);
+                          clearFieldError("city");
+                        }}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                          city.trim().toLowerCase() === c.toLowerCase()
+                            ? "border-berry bg-berry text-white"
+                            : "border-powder bg-cream/70 text-ink hover:border-berry"
+                        }`}
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                  {errors.city && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.city}</p>}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-muted" htmlFor="checkout-carrier">
+                    Через какую логистику ({deliveryLabels[delivery]})
+                  </label>
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
+                    {carriersForMethod.map((org) => (
+                      <CarrierChip
+                        key={org}
+                        active={carrier === org}
+                        onClick={() => {
+                          setCarrier(org);
+                          clearFieldError("carrier");
+                        }}
+                      >
+                        {org}
+                      </CarrierChip>
+                    ))}
+                  </div>
+                  <input
+                    id="checkout-carrier"
+                    ref={carrierRef}
+                    className={`input ${errors.carrier ? "input-error" : ""}`}
+                    placeholder="Выберите выше или впишите название транспортной компании"
+                    aria-invalid={Boolean(errors.carrier)}
+                    value={carrier}
+                    onChange={(e) => {
+                      setCarrier(e.target.value);
+                      clearFieldError("carrier");
+                    }}
+                  />
+                  {errors.carrier && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.carrier}</p>}
+                </div>
+              </div>
+            )}
+
+            {/* Казпочта — ФИО получателя, Индекс, Полный адрес */}
+            {delivery === "kazpost" && (
+              <div className="mt-4 space-y-3.5">
+                <p className="rounded-xl bg-cream/80 px-3.5 py-2.5 text-xs text-muted">
+                  Для оформления посылки Казпочтой укажите точные данные получателя — менеджер сразу сформирует отправку без лишних вопросов.
+                </p>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-fio">
+                    ФИО получателя (полностью)
+                  </label>
+                  <input
+                    id="checkout-fio"
+                    ref={fioRef}
+                    className={`input ${errors.recipientFio ? "input-error" : ""}`}
+                    placeholder="Иванова Алия Сериковна"
+                    aria-invalid={Boolean(errors.recipientFio)}
+                    value={recipientFio}
+                    onChange={(e) => {
+                      setRecipientFio(e.target.value);
+                      clearFieldError("recipientFio");
+                    }}
+                  />
+                  {errors.recipientFio && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.recipientFio}</p>}
+                </div>
+
+                <div className="grid gap-3.5 sm:grid-cols-[180px_1fr]">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-postal">
+                      Почтовый индекс
+                    </label>
+                    <input
+                      id="checkout-postal"
+                      ref={postalRef}
+                      className={`input uppercase ${errors.postalCode ? "input-error" : ""}`}
+                      placeholder="010000"
+                      maxLength={10}
+                      autoComplete="postal-code"
+                      aria-invalid={Boolean(errors.postalCode)}
+                      value={postalCode}
+                      onChange={(e) => {
+                        setPostalCode(e.target.value.replace(/[^a-zA-Z0-9]/g, "").slice(0, 10));
+                        clearFieldError("postalCode");
+                      }}
+                    />
+                    {errors.postalCode && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.postalCode}</p>}
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-muted" htmlFor="checkout-address-kazpost">
+                      Полный адрес или отделение
+                    </label>
+                    <input
+                      id="checkout-address-kazpost"
+                      ref={addressRef}
+                      className={`input ${errors.address ? "input-error" : ""}`}
+                      placeholder="Город, улица, дом, квартира"
+                      autoComplete="street-address"
+                      aria-invalid={Boolean(errors.address)}
+                      value={address}
+                      onChange={(e) => {
+                        setAddress(e.target.value);
+                        clearFieldError("address");
+                      }}
+                    />
+                    {errors.address && <p className="mt-1.5 text-xs font-medium text-[#c81e45]">{errors.address}</p>}
+                  </div>
+                </div>
               </div>
             )}
           </Section>
@@ -283,7 +539,7 @@ export default function CheckoutPage() {
           <Section title="Комментарий">
             <textarea
               className="input min-h-24"
-              placeholder="Пожелания к заказу или времени доставки"
+              placeholder="Пожелания к заказу, времени доставки или упаковке"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
             />
@@ -309,7 +565,7 @@ export default function CheckoutPage() {
             ))}
           </ul>
           <div className="border-t border-powder pt-3 text-xs text-muted">
-            Цены: {isWholesale ? "оптовые" : "розничные"} · доставка рассчитывается менеджером
+            Способ отправки: <b className="text-ink">{deliveryLabels[delivery]}</b> · доставка рассчитывается по тарифу перевозчика
           </div>
           <div className="flex items-end justify-between">
             <span className="font-semibold">Итого</span>
@@ -342,8 +598,22 @@ function Option({ active, onClick, children }: { active: boolean; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-h-12 items-center rounded-2xl border-2 px-4 py-3 text-left text-sm font-medium transition ${
-        active ? "border-berry bg-berry/5" : "border-powder hover:border-rose"
+      className={`flex min-h-12 items-center justify-center rounded-2xl border-2 px-3 py-3 text-center text-sm font-semibold transition ${
+        active ? "border-berry bg-berry/8 text-berry" : "border-powder text-ink hover:border-rose"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CarrierChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+        active ? "border-berry bg-berry text-white shadow-2xs" : "border-powder bg-cream text-ink hover:border-berry"
       }`}
     >
       {children}

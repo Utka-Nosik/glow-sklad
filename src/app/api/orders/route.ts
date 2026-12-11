@@ -5,6 +5,7 @@ import {
   deliveryLabels,
   orderToText,
   paymentLabels,
+  type DeliveryDetails,
   type DeliveryMethod,
   type PaymentMethod,
 } from "@/lib/orders";
@@ -12,6 +13,7 @@ import {
 type IncomingOrderBody = {
   customer?: { name?: string; phone?: string };
   delivery?: DeliveryMethod;
+  deliveryDetails?: DeliveryDetails;
   address?: string;
   payment?: PaymentMethod;
   comment?: string;
@@ -26,6 +28,12 @@ function parseKzPhone(raw: string): { e164: string; display: string } | null {
   if (digits.length !== 10) return null;
   const display = `+7 ${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 10)}`;
   return { e164: `+7${digits}`, display };
+}
+
+function cleanField(v: unknown, max = 160): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const trimmed = v.trim().slice(0, max);
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 export async function POST(req: Request) {
@@ -47,11 +55,39 @@ export async function POST(req: Request) {
   }
 
   const delivery: DeliveryMethod =
-    body.delivery && body.delivery in deliveryLabels ? body.delivery : "almaty";
+    body.delivery && body.delivery in deliveryLabels ? body.delivery : "courier";
 
-  const address = delivery === "pickup" ? undefined : (body.address ?? "").trim();
-  if (delivery !== "pickup" && (!address || address.length < 5)) {
-    return NextResponse.json({ error: "Укажите адрес доставки" }, { status: 400 });
+  const rawDetails = body.deliveryDetails ?? {};
+  const details: DeliveryDetails = {
+    city: cleanField(rawDetails.city, 80),
+    carrier: cleanField(rawDetails.carrier, 120),
+    address: cleanField(rawDetails.address ?? body.address, 220),
+    recipientFio: cleanField(rawDetails.recipientFio, 140),
+    postalCode: cleanField(rawDetails.postalCode, 20),
+  };
+
+  // Валидация обязательных данных по каждому способу доставки
+  if (delivery === "courier") {
+    if (!details.address || details.address.length < 5) {
+      return NextResponse.json({ error: "Укажите адрес доставки по Алматы" }, { status: 400 });
+    }
+  } else if (delivery === "kazpost") {
+    if (!details.recipientFio || details.recipientFio.length < 5) {
+      return NextResponse.json({ error: "Укажите ФИО получателя для Казпочты" }, { status: 400 });
+    }
+    if (!details.postalCode || details.postalCode.length < 5) {
+      return NextResponse.json({ error: "Укажите почтовый индекс для Казпочты" }, { status: 400 });
+    }
+    if (!details.address || details.address.length < 5) {
+      return NextResponse.json({ error: "Укажите полный адрес доставки для Казпочты" }, { status: 400 });
+    }
+  } else if (delivery === "kamaz" || delivery === "rail" || delivery === "avia") {
+    if (!details.city || details.city.length < 2) {
+      return NextResponse.json({ error: "Укажите город получения" }, { status: 400 });
+    }
+    if (!details.carrier || details.carrier.length < 2) {
+      return NextResponse.json({ error: "Выберите или укажите транспортную компанию" }, { status: 400 });
+    }
   }
 
   const payment: PaymentMethod =
@@ -74,14 +110,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "В заказе нет корректных позиций" }, { status: 400 });
   }
 
-  const comment = body.comment ? String(body.comment).trim().slice(0, 300) : undefined;
+  const comment = cleanField(body.comment, 300);
 
   try {
     const draft = await createPalomaDraftOrder({
       customer: { name, phoneDisplay: phone.display, phoneE164: phone.e164 },
       delivery,
       deliveryLabel: deliveryLabels[delivery],
-      address,
+      deliveryDetails: delivery === "pickup" ? undefined : details,
+      address: delivery === "pickup" ? undefined : details.address,
       payment,
       paymentLabel: paymentLabels[payment],
       comment,
@@ -92,7 +129,7 @@ export async function POST(req: Request) {
       orderNumber: draft.orderNumber,
       customer: { name, phone: phone.display },
       delivery,
-      address,
+      deliveryDetails: delivery === "pickup" ? undefined : details,
       payment,
       comment,
       isWholesale: draft.isWholesale,

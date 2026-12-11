@@ -5,18 +5,39 @@
 
 import { formatPrice, site } from "./config";
 
-export type DeliveryMethod = "pickup" | "almaty" | "kazakhstan";
+export type DeliveryMethod = "kamaz" | "rail" | "avia" | "kazpost" | "courier" | "pickup";
 export type PaymentMethod = "kaspi-transfer" | "kaspi-qr";
 
+export const deliveryOrder: DeliveryMethod[] = ["kamaz", "rail", "avia", "kazpost", "courier", "pickup"];
+
 export const deliveryLabels: Record<DeliveryMethod, string> = {
-  pickup: "Самовывоз из бутика",
-  almaty: "Доставка по Алматы",
-  kazakhstan: "Отправка по Казахстану",
+  kamaz: "КАМАЗ",
+  rail: "ЖД",
+  avia: "Авиа",
+  kazpost: "Казпочта",
+  courier: "Курьер по городу",
+  pickup: "Самовывоз",
+};
+
+/** Популярные организации / логистические компании по каждому способу доставки */
+export const deliveryCarriers: Partial<Record<DeliveryMethod, string[]>> = {
+  kamaz: ["Jet Logistic", "ABT & E-Trans", "СДЭК", "Avis Logistics", "КИТ (GTD)", "Фура / свой перевозчик"],
+  rail: ["Jet Logistic", "ABT & E-Trans", "Exline", "Через проводника", "Другая ЖД-логистика"],
+  avia: ["Exline", "СДЭК Авиа", "Avis Logistics", "Jet Logistic", "Air Astana Cargo"],
+  courier: ["Яндекс Доставка", "inDrive Курьер", "Свой курьер"],
 };
 
 export const paymentLabels: Record<PaymentMethod, string> = {
   "kaspi-transfer": "Kaspi перевод",
   "kaspi-qr": "Kaspi QR (при получении / в бутике)",
+};
+
+export type DeliveryDetails = {
+  city?: string;
+  carrier?: string;
+  address?: string;
+  recipientFio?: string;
+  postalCode?: string;
 };
 
 export type OrderLine = {
@@ -32,6 +53,8 @@ export type Order = {
   orderNumber?: string;
   customer: { name: string; phone: string };
   delivery: DeliveryMethod;
+  deliveryDetails?: DeliveryDetails;
+  /** Обратная совместимость со старым полем address */
   address?: string;
   payment: PaymentMethod;
   comment?: string;
@@ -54,8 +77,7 @@ function formatLineTitle(l: OrderLine): string {
 }
 
 /**
- * Формирует чистое, аккуратное сообщение для WhatsApp без проблемных эмодзи
- * (которые на некоторых устройствах ломаются в символ «»).
+ * Формирует чистое, аккуратное сообщение для WhatsApp без проблемных эмодзи.
  */
 export function orderToText(order: Order) {
   const rows = order.lines.map((l, i) => {
@@ -67,9 +89,9 @@ export function orderToText(order: Order) {
     return `${i + 1}. ${formatLineTitle(l)}\n   ${qtyPart}`;
   });
 
-  const orderTitle = order.orderNumber
-    ? `*Заказ №${order.orderNumber}*`
-    : `*Новый заказ*`;
+  const orderTitle = order.orderNumber ? `*Заказ №${order.orderNumber}*` : `*Новый заказ*`;
+  const d = order.deliveryDetails;
+  const address = d?.address || order.address;
 
   const lines: string[] = [
     `Здравствуйте! Оформил(а) заказ на сайте *${site.name}*.`,
@@ -82,12 +104,14 @@ export function orderToText(order: Order) {
     "",
     `*Имя:* ${order.customer.name}`,
     `*Телефон:* ${order.customer.phone}`,
-    `*Получение:* ${deliveryLabels[order.delivery]}`,
+    `*Способ отправки:* ${deliveryLabels[order.delivery]}`,
   ];
 
-  if (order.address) {
-    lines.push(`*Адрес:* ${order.address}`);
-  }
+  if (d?.city) lines.push(`*Город:* ${d.city}`);
+  if (d?.carrier) lines.push(`*Логистика / служба:* ${d.carrier}`);
+  if (d?.recipientFio) lines.push(`*ФИО получателя:* ${d.recipientFio}`);
+  if (d?.postalCode) lines.push(`*Индекс:* ${d.postalCode}`);
+  if (address) lines.push(`*Адрес:* ${address}`);
 
   lines.push(`*Оплата:* ${paymentLabels[order.payment]}`);
 
@@ -116,7 +140,8 @@ export async function submitOrder(order: Order): Promise<SubmitOrderResponse> {
     body: JSON.stringify({
       customer: order.customer,
       delivery: order.delivery,
-      address: order.address,
+      deliveryDetails: order.deliveryDetails,
+      address: order.deliveryDetails?.address || order.address,
       payment: order.payment,
       comment: order.comment,
       lines: order.lines.map((l) => ({

@@ -671,8 +671,15 @@ async function resolveCustomerId(customer: { name: string; phoneE164: string; ad
 
 export type DraftOrderInput = {
   customer: { name: string; phoneDisplay: string; phoneE164: string };
-  delivery: "pickup" | "almaty" | "kazakhstan";
+  delivery: string;
   deliveryLabel: string;
+  deliveryDetails?: {
+    city?: string;
+    carrier?: string;
+    address?: string;
+    recipientFio?: string;
+    postalCode?: string;
+  };
   address?: string;
   payment: "kaspi-transfer" | "kaspi-qr";
   paymentLabel: string;
@@ -748,16 +755,26 @@ export async function createPalomaDraftOrder(input: DraftOrderInput): Promise<Dr
     }
   }
 
+  const d = input.deliveryDetails;
+  const fullAddress = [d?.city, d?.postalCode ? `индекс ${d.postalCode}` : "", d?.address || input.address]
+    .filter(Boolean)
+    .join(", ");
+
   const counterpartyId = await resolveCustomerId({
     name: input.customer.name,
     phoneE164: input.customer.phoneE164,
-    address: input.address,
+    address: fullAddress || undefined,
   });
 
   const noteParts = [
     `ЗАКАЗ С САЙТА (ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ)`,
     `Клиент: ${input.customer.name} (${input.customer.phoneDisplay})`,
-    `Получение: ${input.deliveryLabel}${input.address ? ` — ${input.address}` : ""}`,
+    `Доставка: ${input.deliveryLabel}`,
+    d?.city ? `Город: ${d.city}` : "",
+    d?.carrier ? `ТК/Служба: ${d.carrier}` : "",
+    d?.recipientFio ? `ФИО получателя: ${d.recipientFio}` : "",
+    d?.postalCode ? `Индекс: ${d.postalCode}` : "",
+    d?.address || input.address ? `Адрес: ${d?.address || input.address}` : "",
     `Оплата: ${input.paymentLabel}`,
     isWholesale ? "Прайс: оптовый" : "Прайс: розничный",
     input.comment ? `Комментарий: ${input.comment}` : "",
