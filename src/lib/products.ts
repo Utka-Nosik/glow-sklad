@@ -61,6 +61,7 @@ export type Product = {
   stock: number;
   inStock: boolean;
   image?: string;
+  imageFit?: "cover" | "contain";
   barcode?: string;
 };
 

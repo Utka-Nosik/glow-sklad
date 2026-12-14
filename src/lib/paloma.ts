@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { bankFeeLabel, calcBankFee, formatPrice, site } from "./config";
+import catalogImagesJson from "./catalog-images.json";
 import {
   STUDIO_MEDIA_BY_PALOMA_ID,
   type CategoryId,
@@ -7,6 +8,8 @@ import {
   type StoreSection,
   type SupplementCategoryId,
 } from "./products";
+
+const CATALOG_IMAGES = catalogImagesJson as Record<string, { src: string; fit?: "cover" | "contain" }>;
 
 const DEFAULT_BASE = "https://connect.paloma365.com/platform/v1";
 const CATALOG_TTL_MS = 60_000; // 60 сек — изменения в Paloma365 подтягиваются на сайт в течение минуты
@@ -496,9 +499,15 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
     const supplementCategory = section === "vitamins" ? detectSupplementCategory(it.name) : undefined;
     const studio = STUDIO_MEDIA_BY_PALOMA_ID[it.id];
 
-    // Приоритет: живое фото из Paloma365 -> локальное студийное фото -> аккуратная заглушка
+    // Приоритет: живое фото из Paloma365 -> локальное студийное фото -> скачанное фото каталога -> заглушка
     const palomaImage = it.image_url?.trim() || it.image_urls?.[0]?.trim() || undefined;
-    const image = palomaImage || studio?.image;
+    const downloaded = CATALOG_IMAGES[it.id];
+    const image = palomaImage || studio?.image || downloaded?.src;
+    const imageFit: "cover" | "contain" | undefined = palomaImage
+      ? "cover"
+      : studio?.image
+        ? "cover"
+        : downloaded?.fit;
 
     const description =
       it.description?.trim() ||
@@ -530,6 +539,7 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
       stock: Math.max(0, Math.floor(stock)),
       inStock,
       image,
+      imageFit,
       barcode: it.barcodes?.[0],
     });
   }
@@ -559,9 +569,12 @@ async function loadFreshCatalog(): Promise<CatalogSnapshot> {
 
   // Сортировка по умолчанию:
   // 1) Сначала ВСЕ товары в наличии, а товары без остатка — СТРОГО в самом низу
-  // 2) Внутри «в наличии» сначала товары с фото (чтобы витрина сразу выглядела красиво), потом по остатку на складе
+  // 2) Внутри «в наличии» сначала наши студийные фото, затем товары с загруженным фото, затем по остатку на складе
   uniqueProducts.sort((a, b) => {
     if (a.inStock !== b.inStock) return a.inStock ? -1 : 1;
+    const aStudio = STUDIO_MEDIA_BY_PALOMA_ID[a.id] ? 1 : 0;
+    const bStudio = STUDIO_MEDIA_BY_PALOMA_ID[b.id] ? 1 : 0;
+    if (aStudio !== bStudio) return bStudio - aStudio;
     const aHasImg = a.image ? 1 : 0;
     const bHasImg = b.image ? 1 : 0;
     if (aHasImg !== bHasImg) return bHasImg - aHasImg;

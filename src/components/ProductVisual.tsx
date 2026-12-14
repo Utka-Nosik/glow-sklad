@@ -71,14 +71,16 @@ function Shape({ kind, color }: { kind: string; color: string }) {
 export function ProductVisual({ product, className = "" }: { product: Product; className?: string }) {
   if (product.image) {
     const isRemote = product.image.startsWith("http://") || product.image.startsWith("https://");
+    const isPreOptimizedCatalog = product.image.startsWith("/images/catalog/");
+    const isContain = product.imageFit === "contain";
     return (
-      <div className={`relative overflow-hidden ${className}`}>
+      <div className={`relative overflow-hidden ${isContain ? "bg-white" : ""} ${className}`}>
         <Image
           src={product.image}
           alt={product.name}
           fill
-          unoptimized={isRemote}
-          className="object-cover"
+          unoptimized={isRemote || isPreOptimizedCatalog}
+          className={isContain ? "object-contain p-2.5 sm:p-3" : "object-cover"}
           sizes="(max-width: 768px) 50vw, 25vw"
         />
       </div>
